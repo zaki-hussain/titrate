@@ -4,6 +4,31 @@ Phase 1 MVP broken into ordered, atomic tasks. Each task produces a working (if 
 
 ---
 
+## Git Workflow
+
+Follow this process for every task:
+
+1. **Work on a feature branch** named `cursor/<short-description>` branched from `main`.
+2. **Commit** when the task is complete. Use a descriptive message: `Task N: <short summary>`, followed by a bullet-point body listing what was done.
+3. **Push** the branch: `git push -u origin <branch-name>`.
+4. **Open a pull request** against `main` with a summary of what the task delivers. If a PR for the branch already exists, update its title/description instead.
+5. **Verify** that `pnpm build` and `pnpm lint` pass before pushing.
+6. **Post in the PR** when the task is ready for review/merge.
+7. **After merge**, rebase or create a new branch from `main` for the next task. Do not continue committing to a branch that has already been merged — it causes divergence.
+
+### Avoiding branch drift
+
+- If you merged a PR and need to continue work, always start a fresh branch from the updated `main`:
+  ```bash
+  git checkout main
+  git pull origin main
+  git checkout -b cursor/<next-task-description>
+  ```
+- If commits were added to a branch after its PR was already merged, rebase onto `main` to resolve: `git rebase origin/main`, then force-push.
+- Each task = one PR. Merge it before starting the next task, or stack PRs carefully if working ahead.
+
+---
+
 ## Task 1: Project Scaffolding
 
 Set up the monorepo structure, Vite + React + TypeScript, and all configuration files.
