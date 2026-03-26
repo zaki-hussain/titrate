@@ -1,0 +1,177 @@
+import { v4 as uuidv4 } from "uuid";
+import { db } from "@/db/database";
+import type {
+  Entry,
+  MedicationCatalogBrand,
+  MedicationCatalogDosage,
+  MedicationCatalogType,
+  MedicationDoseUnit,
+} from "@/types/metrics";
+import type { SettingRecord } from "@/types/settings";
+
+type NewEntryInput = Omit<Entry, "id" | "createdAt" | "updatedAt">;
+type EntryUpdateInput = Partial<Omit<Entry, "id" | "createdAt">>;
+
+export async function createEntry(input: NewEntryInput): Promise<Entry> {
+  const now = Date.now();
+  const entry: Entry = {
+    ...input,
+    id: uuidv4(),
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  await db.entries.add(entry);
+  return entry;
+}
+
+export async function updateEntry(
+  id: string,
+  changes: EntryUpdateInput,
+): Promise<void> {
+  await db.entries.update(id, {
+    ...changes,
+    updatedAt: Date.now(),
+  });
+}
+
+export async function deleteEntry(id: string): Promise<void> {
+  const now = Date.now();
+  await db.entries.update(id, {
+    deletedAt: now,
+    updatedAt: now,
+  });
+}
+
+export async function createMedType(name: string): Promise<MedicationCatalogType> {
+  const sortOrder = await nextSortOrder(db.medCatalogTypes.toCollection());
+  const medType: MedicationCatalogType = {
+    id: uuidv4(),
+    name,
+    sortOrder,
+    createdAt: Date.now(),
+  };
+
+  await db.medCatalogTypes.add(medType);
+  return medType;
+}
+
+export async function createMedBrand(
+  typeId: string,
+  name: string,
+): Promise<MedicationCatalogBrand> {
+  const sortOrder = await nextSortOrder(
+    db.medCatalogBrands.where("typeId").equals(typeId),
+  );
+  const brand: MedicationCatalogBrand = {
+    id: uuidv4(),
+    typeId,
+    name,
+    sortOrder,
+    createdAt: Date.now(),
+  };
+
+  await db.medCatalogBrands.add(brand);
+  return brand;
+}
+
+export async function createMedDosage(
+  brandId: string,
+  dose: number,
+  unit: MedicationDoseUnit,
+): Promise<MedicationCatalogDosage> {
+  const sortOrder = await nextSortOrder(
+    db.medCatalogDosages.where("brandId").equals(brandId),
+  );
+  const dosage: MedicationCatalogDosage = {
+    id: uuidv4(),
+    brandId,
+    dose,
+    unit,
+    sortOrder,
+    createdAt: Date.now(),
+  };
+
+  await db.medCatalogDosages.add(dosage);
+  return dosage;
+}
+
+export async function updateMedType(id: string, name: string): Promise<void> {
+  await db.medCatalogTypes.update(id, { name });
+}
+
+export async function updateMedBrand(id: string, name: string): Promise<void> {
+  await db.medCatalogBrands.update(id, { name });
+}
+
+export async function updateMedDosage(
+  id: string,
+  dose: number,
+  unit: MedicationDoseUnit,
+): Promise<void> {
+  await db.medCatalogDosages.update(id, { dose, unit });
+}
+
+export async function deleteMedType(id: string): Promise<void> {
+  await db.transaction(
+    "rw",
+    db.medCatalogTypes,
+    db.medCatalogBrands,
+    db.medCatalogDosages,
+    async () => {
+      const brandIds = (
+        await db.medCatalogBrands.where("typeId").equals(id).toArray()
+      ).map((brand) => brand.id);
+
+      if (brandIds.length > 0) {
+        await db.medCatalogDosages
+          .where("brandId")
+          .anyOf(brandIds)
+          .delete();
+      }
+
+      await db.medCatalogBrands.where("typeId").equals(id).delete();
+      await db.medCatalogTypes.delete(id);
+    },
+  );
+}
+
+export async function deleteMedBrand(id: string): Promise<void> {
+  await db.transaction("rw", db.medCatalogBrands, db.medCatalogDosages, async () => {
+    await db.medCatalogDosages.where("brandId").equals(id).delete();
+    await db.medCatalogBrands.delete(id);
+  });
+}
+
+export async function deleteMedDosage(id: string): Promise<void> {
+  await db.medCatalogDosages.delete(id);
+}
+
+export async function setSetting<TValue>(
+  key: string,
+  value: TValue,
+): Promise<SettingRecord<TValue>> {
+  const record: SettingRecord<TValue> = { key, value };
+  await db.settings.put(record);
+  return record;
+}
+
+export async function getSetting<TValue>(
+  key: string,
+): Promise<TValue | undefined> {
+  const record = (await db.settings.get(key)) as SettingRecord<TValue> | undefined;
+  return record?.value;
+}
+
+async function nextSortOrder<
+  T extends { sortOrder: number },
+>(collection: {
+  toArray: () => Promise<T[]>;
+}): Promise<number> {
+  const items = await collection.toArray();
+  if (items.length === 0) {
+    return 0;
+  }
+
+  return Math.max(...items.map((item) => item.sortOrder)) + 1;
+}
