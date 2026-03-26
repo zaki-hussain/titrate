@@ -7,5 +7,8 @@
     "preview": "pnpm --filter web preview",
     "lint": "pnpm --filter web lint",
     "typecheck": "pnpm --filter web typecheck"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": ["esbuild"]
   }
 }
