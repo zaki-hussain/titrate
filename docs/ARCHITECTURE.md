@@ -214,12 +214,14 @@ titrate/
 │   │   │   │   ├── Input/
 │   │   │   │   ├── Select/
 │   │   │   │   ├── Chart/
+│   │   │   │   ├── ConfirmModal/
 │   │   │   │   └── Layout/
 │   │   │   ├── features/        # Feature-sliced modules
 │   │   │   │   ├── medications/
 │   │   │   │   │   ├── MedicationForm.tsx
 │   │   │   │   │   ├── MedicationForm.module.css
 │   │   │   │   │   ├── MedicationList.tsx
+│   │   │   │   │   ├── MedicationCatalog.tsx   # Manage types/brands/dosages
 │   │   │   │   │   └── medicationHelpers.ts
 │   │   │   │   ├── blood-pressure/
 │   │   │   │   ├── weight/
@@ -271,14 +273,28 @@ Every entry in the database follows this shape:
 interface Entry {
   id: string;            // UUID v4, generated client-side
   type: string;          // metric type identifier: "medication", "blood-pressure", "weight", or user-defined
-  timestamp: number;     // Unix ms — when the measurement was taken
-  createdAt: number;     // Unix ms — when the entry was created in the app
+  occurredAt: number;    // Unix ms — when the event actually happened (user-editable, defaults to now)
+  createdAt: number;     // Unix ms — when the entry was created in the app (system-set, immutable)
   updatedAt: number;     // Unix ms — last modification time
   deletedAt?: number;    // Unix ms — soft delete (for sync)
   syncedAt?: number;     // Unix ms — last successful sync (Phase 3)
+  occurredAtPrecision?: "exact" | "approximate" | "estimated"; // Phase 2 — timestamp confidence
   data: Record<string, unknown>; // metric-specific fields
 }
 ```
+
+#### `occurredAt` vs `createdAt`
+
+These are intentionally separate:
+
+- **`occurredAt`**: When the event happened in real life. The user can edit this — e.g., they took a pill at 8:00 AM but didn't log it until 9:15 AM. All timeline views, charts, and correlation analysis use this field.
+- **`createdAt`**: When the row was inserted into the database. System-set, never shown to the user as "the time", used only for audit/sync ordering. Immutable after creation.
+
+This distinction is critical for correlation accuracy. If a user logs three medications an hour late, the analysis should compare them against the `occurredAt` of blood pressure readings taken that morning, not the `createdAt` of when the log was typed in.
+
+#### `occurredAtPrecision` (Phase 2)
+
+Reserved for future use. When a user sets `occurredAt` to a guess ("around 8 AM"), this field marks the confidence level. Analysis views can then flag or de-weight imprecise data points. The field is optional and defaults to `undefined` (treated as "exact") — adding it later requires no schema migration.
 
 The `data` field holds the actual measurement values. Its shape depends on `type`. TypeScript enforces this at the application layer using discriminated unions:
 
@@ -294,13 +310,13 @@ type MetricEntry =
 
 A single table with a `type` discriminator keeps the storage layer uniform. Benefits:
 - Adding a new metric type requires zero schema changes — just a new `type` value and a new `data` shape.
-- History/timeline views query one table sorted by timestamp, with optional type filtering.
+- History/timeline views query one table sorted by `occurredAt`, with optional type filtering.
 - Sync replicates one table, not N tables.
 - Export dumps one collection.
 
 The cost is that we lose per-field indexing on `data` sub-fields. This is acceptable because our queries are simple:
-- "All entries of type X between date A and date B" → index on `[type, timestamp]`.
-- "All entries on date Y" → index on `timestamp`.
+- "All entries of type X between date A and date B" → index on `[type, occurredAt]`.
+- "All entries on date Y" → index on `occurredAt`.
 - We never need "all entries where systolic > 140" at the database level — that filtering happens in JS after fetching the (small) result set.
 
 ### Metric Type Registry
@@ -332,19 +348,72 @@ interface FieldDefinition {
 
 Built-in types (medication, blood pressure, weight) are defined in code as `MetricTypeDefinition` objects. Custom types are stored in an IndexedDB `metricTypes` table. The form renderer reads the `fields` array and generates the appropriate input components. This means adding a new built-in type is: define the `MetricTypeDefinition`, add a feature folder, done.
 
+### Medication Catalog
+
+Medications use a three-level hierarchy: **type → brand → dosage**. This is stored as a separate set of catalog tables, independent of the entries table.
+
+```typescript
+interface MedicationCatalogType {
+  id: string;            // UUID
+  name: string;          // e.g., "ACE Inhibitor", "Statin"
+  sortOrder: number;     // user-controllable ordering
+  createdAt: number;
+}
+
+interface MedicationCatalogBrand {
+  id: string;
+  typeId: string;        // FK → MedicationCatalogType.id
+  name: string;          // e.g., "Lisinopril", "Ramipril"
+  defaultRoute?: string; // e.g., "oral" — pre-fills the route field
+  sortOrder: number;
+  createdAt: number;
+}
+
+interface MedicationCatalogDosage {
+  id: string;
+  brandId: string;       // FK → MedicationCatalogBrand.id
+  dose: number;          // e.g., 10
+  unit: string;          // e.g., "mg"
+  sortOrder: number;
+  createdAt: number;
+}
+```
+
+#### Why a catalog separate from entries
+
+The catalog is an **input aid** — it populates dropdowns and enables fast selection. When a medication entry is saved, the entry's `data` stores the resolved values as flat strings/numbers (`medicationType: "ACE Inhibitor"`, `brand: "Lisinopril"`, `dose: 10`, `doseUnit: "mg"`), **not** foreign keys to the catalog. This means:
+
+- Entries are self-describing — they remain readable even if the catalog is modified, items are renamed, or the catalog is wiped.
+- The catalog can evolve without affecting historical data.
+- Sync (Phase 3) replicates entries and catalog independently.
+- Export includes both entries and catalog, but entries are interpretable on their own.
+
+#### Autofill behaviour
+
+The medication form stores the last-used combination as a setting (`lastMedication: { typeId, brandId, dosageId }`). On opening the form:
+1. The type, brand, and dosage dropdowns pre-select to the last-used values.
+2. The user taps "Save" immediately if it's the same medication as last time.
+3. If they change the type, brand and dosage dropdowns reset. If they change brand, dosage resets.
+
 ### Dexie Schema
 
 ```typescript
 const db = new Dexie("titrate");
 
 db.version(1).stores({
-  entries: "id, type, timestamp, [type+timestamp], createdAt, updatedAt",
+  entries: "id, type, occurredAt, [type+occurredAt], createdAt, updatedAt",
   metricTypes: "id, builtIn",
+  medCatalogTypes: "id, sortOrder",
+  medCatalogBrands: "id, typeId, sortOrder",
+  medCatalogDosages: "id, brandId, sortOrder",
   settings: "key",
 });
 ```
 
-The `settings` table is a simple key-value store for user preferences (unit system, accent colour, last sync timestamp, etc.).
+- **`entries`**: All health data points. Indexed on `[type+occurredAt]` for filtered range queries.
+- **`metricTypes`**: Custom metric type definitions (Phase 2). Built-in types live in code.
+- **`medCatalogTypes`**, **`medCatalogBrands`**, **`medCatalogDosages`**: The three levels of the medication catalog hierarchy.
+- **`settings`**: Key-value store for user preferences (unit system, accent colour, last sync timestamp, last-used medication, etc.).
 
 ---
 
@@ -398,8 +467,11 @@ Client A                  Server                  Client B
 ### Why this is compatible with Phase 1
 
 - Every entry already has `id` (UUID), `createdAt`, `updatedAt` — the fields sync needs.
+- `occurredAt` is the user-facing timestamp; `createdAt` is the system timestamp. Both sync correctly — the server stores both.
 - `deletedAt` is optional, costing nothing until used.
 - `syncedAt` is optional, used to track sync state per entry.
+- `occurredAtPrecision` is optional — added in Phase 2, no migration needed.
+- Medication catalog tables sync alongside entries via the same pull/push mechanism.
 - No schema changes needed when sync is added.
 
 ---

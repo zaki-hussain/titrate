@@ -276,16 +276,16 @@ All buttons: `height: 44px` (touch target), `border-radius: var(--radius-sm)`, `
 ```
 ┌────────────────────────────────────┐
 │ 💊  Lisinopril                     │
-│ 10 mg · oral                       │
+│ 10 mg · ACE Inhibitor              │
 │                          8:00 AM   │
 └────────────────────────────────────┘
 ```
 
 - Icon on the left (per metric type, emoji or simple SVG)
-- Primary data (drug name, or "120/80 mmHg") in `--font-size-base`, `--font-weight-medium`
-- Secondary data (dose, arm, position) in `--font-size-sm`, `--color-text-secondary`
-- Timestamp right-aligned, `--font-size-xs`, `--color-text-muted`
-- Tap to expand/edit
+- Primary data (brand name, or "120/80 mmHg") in `--font-size-base`, `--font-weight-medium`
+- Secondary data (dose + medication type category) in `--font-size-sm`, `--color-text-secondary`
+- Timestamp right-aligned, `--font-size-xs`, `--color-text-muted` — shows `occurredAt`, not `createdAt`
+- Tap to open Entry Detail View (read-only). No inline editing — prevents accidental changes.
 
 ### Bottom Navigation Item
 
@@ -298,6 +298,41 @@ All buttons: `height: 44px` (touch target), `border-radius: var(--radius-sm)`, `
 - Inactive: icon + label in `--color-text-muted`
 - Tap target: full width of the 1/5th segment, 56px tall
 - No background highlight on active — colour alone differentiates
+
+### Confirmation Modal
+
+Used for destructive actions (delete) to prevent accidental data loss.
+
+```
+┌────────────────────────────────────┐
+│                                    │
+│  (dimmed overlay behind modal)     │
+│                                    │
+│  ┌──────────────────────────────┐  │
+│  │                              │  │
+│  │  Delete this entry?          │  │
+│  │                              │  │
+│  │  Medication: Lisinopril      │  │
+│  │  10 mg · Mar 26, 8:00 AM    │  │
+│  │                              │  │
+│  │  This cannot be undone.      │  │
+│  │                              │  │
+│  │  [ Cancel ]   [ Delete ]     │  │
+│  │   (primary)    (danger)      │  │
+│  │                              │  │
+│  └──────────────────────────────┘  │
+│                                    │
+└────────────────────────────────────┘
+```
+
+- Background: `--color-bg-secondary`, `--radius-lg`, `--shadow-lg`
+- Overlay: black at 60% opacity, tapping overlay = Cancel
+- Title: `--font-size-lg`, `--font-weight-bold`
+- Entry summary: shows enough context (type, value, date) to confirm the right entry
+- "Cancel" is the **primary** styled button (safe action should be prominent)
+- "Delete" uses the **danger** variant
+- Modal animates in with a subtle scale-up (200ms ease-out)
+- No swipe-to-delete anywhere in the app — too easy to trigger accidentally on a phone
 
 ### Chart
 
@@ -336,12 +371,12 @@ The landing page. Shows today's summary and quick-add actions.
 │                                    │
 │  Recent entries                    │
 │  ┌─────────────────────────────┐  │
-│  │ 💊 Lisinopril 10mg  8:00AM │  │
-│  ├─────────────────────────────┤  │
-│  │ ♥ 120/80 mmHg       7:45AM │  │
-│  ├─────────────────────────────┤  │
-│  │ ⚖ 78.5 kg           7:30AM │  │
-│  └─────────────────────────────┘  │
+│  │ 💊 Lisinopril 10 mg  8:00AM │  │
+│  ├──────────────────────────────┤  │
+│  │ ♥ 120/80 mmHg        7:45AM │  │
+│  ├──────────────────────────────┤  │
+│  │ ⚖ 78.5 kg            7:30AM │  │
+│  └──────────────────────────────┘  │
 │                                    │
 └────────────────────────────────────┘
 ```
@@ -352,7 +387,7 @@ The landing page. Shows today's summary and quick-add actions.
 
 ### Log Entry
 
-A modal or full-screen page for creating a new entry.
+A full-screen page for creating a new entry.
 
 ```
 ┌────────────────────────────────────┐
@@ -370,24 +405,27 @@ A modal or full-screen page for creating a new entry.
 │  │ Weight   │ │ Custom   │       │
 │  └──────────┘ └──────────┘       │
 │                                    │
-│  (selecting a type reveals the     │
-│   type-specific form below)        │
-│                                    │
+│  (selecting Medication reveals:)   │
 │  ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─  │
 │                                    │
-│  Drug name:  [Lisinopril     ▼]   │
-│  Dose:       [10          ] [mg▼] │
-│  Route:      [oral            ▼]  │
-│  Time:       [08:00 AM        ]   │
-│  Notes:      [                 ]  │
+│  Type:  [ACE Inhibitor       ▼]   │
+│         (+ Add new type)           │
+│  Brand: [Lisinopril          ▼]   │
+│         (+ Add new brand)          │
+│  Dose:  [10 mg               ▼]   │
+│         (+ Add new dosage)         │
+│  Route: [oral                ▼]   │
+│  Time:  [Now · 9:15 AM    ✏ ]   │
+│  Notes: [                     ]   │
 │                                    │
 │  [ Save Entry ]                    │
 │                                    │
 └────────────────────────────────────┘
 ```
 
-- Type selector: large tap targets, icon + label.
-- Form fields: standard input components, pre-filled where sensible (time defaults to now, dose unit remembers last used).
+- **Cascading dropdowns**: Selecting a medication type filters the brand dropdown to brands under that type. Selecting a brand filters the dosage dropdown. Each dropdown has "+ Add new" at the bottom for inline creation.
+- **Autofill**: On opening, the form pre-selects the last-used type+brand+dose combination. For daily medications that don't change, the user just confirms and saves.
+- **Time field**: Displays "Now" with the current time. Tapping the edit icon opens a time picker to set a past time (for entries logged after the fact). The label updates to show the manually set time instead of "Now."
 - Save button: full-width primary button at the bottom.
 - After save: brief success indicator (subtle toast or checkmark animation), then return to dashboard.
 
@@ -427,7 +465,42 @@ A modal or full-screen page for creating a new entry.
 - Grouped by date, reverse chronological.
 - Filter button opens a dropdown/bottom sheet with metric type checkboxes.
 - Infinite scroll or "Load more" for older entries.
-- Tap an entry to view details / edit / delete.
+- Tap an entry to open the **Entry Detail View** (see below).
+
+### Entry Detail View
+
+Opened by tapping any entry in the History or Dashboard. Shows full details in read-only mode. Edit and delete are deliberate actions — not accidentally triggerable.
+
+```
+┌────────────────────────────────────┐
+│ ← Entry Detail                     │
+├────────────────────────────────────┤
+│                                    │
+│  💊 Medication                     │
+│  ─────────────────────────────     │
+│                                    │
+│  Type       ACE Inhibitor          │
+│  Brand      Lisinopril             │
+│  Dose       10 mg                  │
+│  Route      Oral                   │
+│  Time       8:00 AM                │
+│  Logged     9:15 AM                │
+│  Notes      —                      │
+│                                    │
+│  ┌──────────────────────────────┐  │
+│  │         [ Edit ]             │  │
+│  └──────────────────────────────┘  │
+│  ┌──────────────────────────────┐  │
+│  │        [ Delete ]            │  │
+│  └──────────────────────────────┘  │
+│                                    │
+└────────────────────────────────────┘
+```
+
+- **Read-only by default**: All fields are displayed as static text, not editable inputs. This prevents accidental changes.
+- **"Time" vs "Logged"**: Shows `occurredAt` as "Time" (the meaningful timestamp) and `createdAt` as "Logged" in muted text — only if they differ. If the entry was logged in real-time, only "Time" is shown.
+- **Edit button** (Secondary style): Tapping switches all fields to editable inputs (same layout as the Log Entry form, pre-filled with current values). A "Save" and "Cancel" button pair replaces the Edit/Delete buttons.
+- **Delete button** (Ghost/danger style): Tapping opens the Confirmation Modal (see below). Never deletes directly.
 
 ### Trends
 
@@ -506,6 +579,39 @@ A modal or full-screen page for creating a new entry.
 - Export triggers a JSON file download.
 - Sync section is visible but disabled until Phase 3, showing placeholder text.
 
+### Manage Medications (accessible from Settings)
+
+A dedicated page for managing the medication catalog hierarchy. Can also be reached via a link from the medication logging form.
+
+```
+┌────────────────────────────────────┐
+│ ← Manage Medications               │
+├────────────────────────────────────┤
+│                                    │
+│  ACE Inhibitor                     │
+│  ├── Lisinopril                    │
+│  │   ├── 5 mg                      │
+│  │   ├── 10 mg                     │
+│  │   └── 20 mg                     │
+│  └── Ramipril                      │
+│      ├── 2.5 mg                    │
+│      └── 5 mg                      │
+│                                    │
+│  Statin                            │
+│  └── Atorvastatin                  │
+│      ├── 10 mg                     │
+│      └── 20 mg                     │
+│                                    │
+│  [ + Add Medication Type ]         │
+│                                    │
+└────────────────────────────────────┘
+```
+
+- Tree-style layout showing the full type → brand → dosage hierarchy.
+- Each node is tappable to edit its name or delete it (with confirmation if entries reference it).
+- "+" buttons at each level to add a new type, brand (under a type), or dosage (under a brand).
+- Deleting a catalog item does **not** delete entries that reference it — entries store resolved values, not references.
+
 ---
 
 ## Motion & Feedback
@@ -582,3 +688,18 @@ src/styles/
 1. Settings toggle sets `data-theme="light"` on `<html>`.
 2. The `[data-theme="light"]` block in `theme.css` overrides all colour variables.
 3. Nothing else changes. No React state, no context, no re-render.
+
+### Entry Lifecycle (Create → View → Edit → Delete)
+
+1. **Create**: Log Entry page → fill form (autofilled for medications) → Save → toast → return to dashboard.
+2. **View**: Tap any entry in History or Dashboard → Entry Detail View opens in read-only mode.
+3. **Edit**: From Detail View → tap "Edit" → fields become editable → change values → "Save" or "Cancel."
+4. **Delete**: From Detail View → tap "Delete" → Confirmation Modal → "Cancel" or "Delete."
+
+At no point can a user accidentally modify or delete data. Every destructive or mutative action requires a deliberate tap into a secondary state.
+
+### Medication Catalog Management
+
+Two paths to manage the catalog:
+1. **During logging**: "+ Add new" links in each cascading dropdown open an inline field. Fast for adding a single new brand or dosage.
+2. **Settings → Manage Medications**: Full tree view for reorganising, renaming, or removing catalog items. Better for initial setup or bulk changes.
