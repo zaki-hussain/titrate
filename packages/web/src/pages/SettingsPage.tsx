@@ -1,9 +1,5 @@
-import styles from "@/pages/PagePlaceholder.module.css";
+import { SettingsFeaturePage } from "@/features/settings/SettingsPage";
 
 export function SettingsPage() {
-  return (
-    <section className={styles.page}>
-      <h2 className={styles.title}>Settings</h2>
-    </section>
-  );
+  return <SettingsFeaturePage />;
 }
