@@ -1,6 +1,7 @@
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { Layout } from "@/components/Layout/Layout";
 import { MedicationCatalog } from "@/features/medications/MedicationCatalog";
+import { MealTemplateManager } from "@/features/meals/MealTemplateManager";
 import { ProfilePage } from "@/features/profile/ProfilePage";
 import { DashboardPage } from "@/pages/DashboardPage";
 import { EntryDetailPage } from "@/pages/EntryDetailPage";
@@ -21,6 +22,7 @@ export default function App() {
           <Route path="/trends" element={<TrendsPage />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="/settings/profile" element={<ProfilePage />} />
+          <Route path="/settings/meals" element={<MealTemplateManager />} />
           <Route path="/settings/medications" element={<MedicationCatalog />} />
         </Routes>
       </Layout>

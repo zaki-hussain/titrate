@@ -117,6 +117,13 @@ export function SettingsFeaturePage() {
       </Card>
 
       <Card className={styles.card}>
+        <h3 className={styles.sectionTitle}>Meals</h3>
+        <Link className={styles.settingsLink} to="/settings/meals">
+          Manage meal templates
+        </Link>
+      </Card>
+
+      <Card className={styles.card}>
         <h3 className={styles.sectionTitle}>Medications</h3>
         <Link className={styles.settingsLink} to="/settings/medications">
           Manage medications
