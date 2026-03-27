@@ -1,17 +1,23 @@
 import { v4 as uuidv4 } from "uuid";
 import { db } from "@/db/database";
 import type {
+  Drug,
   Entry,
+  MealTemplate,
   MedicationCatalogBrand,
   MedicationCatalogDosage,
   MedicationCatalogType,
   MedicationDoseUnit,
   MedicationRoute,
 } from "@/types/metrics";
-import type { SettingRecord } from "@/types/settings";
+import type { ProfileSettings, SettingRecord } from "@/types/settings";
 
 type NewEntryInput = Omit<Entry, "id" | "createdAt" | "updatedAt">;
 type EntryUpdateInput = Partial<Omit<Entry, "id" | "createdAt">>;
+type NewMealTemplateInput = Omit<MealTemplate, "id" | "createdAt" | "updatedAt">;
+type MealTemplateUpdateInput = Partial<Omit<MealTemplate, "id" | "createdAt">>;
+type NewCustomDrugInput = Omit<Drug, "id" | "isCustom">;
+type CustomDrugUpdateInput = Partial<Omit<Drug, "id" | "isCustom">>;
 
 export async function createEntry(input: NewEntryInput): Promise<Entry> {
   const now = Date.now();
@@ -197,6 +203,64 @@ export async function getSetting<TValue>(
 ): Promise<TValue | undefined> {
   const record = (await db.settings.get(key)) as SettingRecord<TValue> | undefined;
   return record?.value;
+}
+
+export async function createMealTemplate(
+  input: NewMealTemplateInput,
+): Promise<MealTemplate> {
+  const now = Date.now();
+  const template: MealTemplate = {
+    ...input,
+    id: uuidv4(),
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  await db.mealTemplates.add(template);
+  return template;
+}
+
+export async function updateMealTemplate(
+  id: string,
+  changes: MealTemplateUpdateInput,
+): Promise<void> {
+  await db.mealTemplates.update(id, {
+    ...changes,
+    updatedAt: Date.now(),
+  });
+}
+
+export async function deleteMealTemplate(id: string): Promise<void> {
+  await db.mealTemplates.delete(id);
+}
+
+export async function createCustomDrug(input: NewCustomDrugInput): Promise<Drug> {
+  const customDrug: Drug = {
+    ...input,
+    id: uuidv4(),
+    isCustom: true,
+  };
+
+  await db.customDrugs.add(customDrug);
+  return customDrug;
+}
+
+export async function updateCustomDrug(
+  id: string,
+  changes: CustomDrugUpdateInput,
+): Promise<void> {
+  await db.customDrugs.update(id, changes);
+}
+
+export async function deleteCustomDrug(id: string): Promise<void> {
+  await db.customDrugs.delete(id);
+}
+
+export async function setProfileField<TKey extends keyof ProfileSettings>(
+  key: TKey,
+  value: ProfileSettings[TKey],
+): Promise<SettingRecord<ProfileSettings[TKey]>> {
+  return setSetting<ProfileSettings[TKey]>(key, value);
 }
 
 async function nextSortOrder<
