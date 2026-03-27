@@ -196,50 +196,46 @@ Build the settings page with appearance controls and data export.
 
 ## Task 8: Medication Catalog Management
 
-Build the CRUD UI for managing medication types, brands, and dosages.
+Build the medication profile management UI for library and custom PK profiles.
 
 **Deliverables:**
 - `src/features/medications/MedicationCatalog.tsx` + CSS module:
   - Page route: `/settings/medications`
-  - Tree-style display: types → brands → dosages
-  - "Add" buttons at each level (type, brand under a type, dosage under a brand)
-  - Inline editing of names (tap to edit, enter to save)
-  - Delete with ConfirmModal (warns if entries reference the item, but allows it since entries store resolved values)
+  - Library profile display (read-only): grouped by molecule, with release type, half-life, and available doses
+  - Custom profile list with delete controls
+  - Custom profile creation form with PK phase editor (fractions sum to 1.0 validation)
+  - Delete with ConfirmModal (warns if entries reference the profile, but allows it since entries store resolved values)
   - Back navigation to Settings
-- Database operations used from `src/db/operations.ts` (already built in Task 4)
+- Database operations used from `src/db/operations.ts` (custom drug CRUD)
 
 **Acceptance:**
-- Can add a medication type (e.g., "ACE Inhibitor")
-- Can add a brand under it (e.g., "Lisinopril")
-- Can add dosages under the brand (e.g., "5 mg", "10 mg")
-- Can edit names and delete items
+- Library profiles render with PK metadata and strengths
+- Can create custom profiles with valid PK parameters
+- Can delete custom profiles with a reference warning
 - Data persists across page refreshes
 
 ---
 
 ## Task 9: Log Entry Page — Medication Form
 
-Build the log entry page with the metric type selector and the full medication form with cascading dropdowns.
+Build the log entry page with the metric type selector and the medication form using direct drug profile selection.
 
 **Deliverables:**
 - `src/pages/LogEntryPage.tsx`:
   - Metric type selector grid (Medication, Blood Pressure, Weight) — large tappable cards with icons
   - Selecting a type reveals the corresponding form below
 - `src/features/medications/MedicationForm.tsx` + CSS module:
-  - Cascading dropdowns: Drug Name → Brand → Dosage (each using Select component with "add new" support)
-  - Changing drug name resets brand+dosage; changing brand resets dosage
-  - Route is taken from the selected brand profile (not entered in the log form)
-  - Dosage units are user-defined strings and reused from existing brand dosage units
+  - Dropdowns: Molecule → Drug profile, with drug options filtered by molecule
+  - Dose presets from selected profile `availableDoses` plus manual dose input
   - Time field: defaults to "Now" (current time), editable via datetime-local input
   - Notes field: optional text input
-  - Autofill: on mount, pre-select last-used type+brand+dosage from settings
-  - Save: creates entry with resolved values, updates lastMedication setting, navigates to dashboard
-  - Inline "+ Add new" for each cascading level: opens inline input, saves to catalog, selects the new item
+  - Autofill: on mount, pre-select last-used molecule+profile+dose from settings
+  - Save: creates entry with resolved values (`drugName` as molecule label, `brand` as formulation), updates lastMedication setting, navigates to dashboard
 
 **Acceptance:**
 - Opening the medication form shows last-used medication pre-selected
-- Cascading dropdowns filter correctly
-- Can add a new brand inline without leaving the form
+- Drug profile dropdown filters correctly by molecule
+- Dose presets populate from selected profile
 - Saving creates an entry with correct occurredAt/createdAt timestamps
 - After save, returns to dashboard
 
@@ -530,16 +526,17 @@ Extend the existing medication form with PK-related fields and drug library inte
 
 **Deliverables:**
 - Update `src/features/medications/MedicationForm.tsx`:
-  - When a drug from the library is selected, auto-populate the `drugId` field on the entry
+  - Direct profile selection from library/custom profiles with molecule filtering
+  - When a profile is selected, save `drugId` on the entry
   - Add "Taken with food" toggle (checkbox or switch) — defaults based on drug (e.g., always on for Medikinet XL, with a note explaining why)
   - After saving a dose, compute and store `referencePeak` on the entry (for normalisation)
-  - Drug library selector: when adding a medication type, offer to link it to a library drug (dropdown of library drugs filtered by molecule)
 - Update `src/features/medications/MedicationCatalog.tsx`:
   - Show PK information on library drugs (half-life, release type) as read-only metadata
   - Allow creating custom drugs with PK parameters (new form with phase editor)
+  - Remove legacy type→brand→dosage linking UI from the logging path
 
 **Acceptance:**
-- Selecting Concerta from the catalog auto-fills the drug library link
+- Selecting Concerta from the profile selector stores the correct `drugId`
 - "Taken with food" toggle is present and defaults correctly per drug
 - Custom drug creation with PK parameters works (user can define phases, half-life, food effects)
 

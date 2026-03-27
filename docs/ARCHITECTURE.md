@@ -223,7 +223,7 @@ titrate/
 │   │   │   │   │   ├── MedicationForm.tsx
 │   │   │   │   │   ├── MedicationForm.module.css
 │   │   │   │   │   ├── MedicationList.tsx
-│   │   │   │   │   ├── MedicationCatalog.tsx   # Manage types/brands/dosages
+│   │   │   │   │   ├── MedicationCatalog.tsx   # Manage library/custom PK profiles
 │   │   │   │   │   └── medicationHelpers.ts
 │   │   │   │   ├── pharmacokinetics/
 │   │   │   │   │   ├── PkCurveChart.tsx         # Concentration timeline chart
@@ -376,53 +376,39 @@ interface FieldDefinition {
 
 Built-in types (medication, blood pressure, weight) are defined in code as `MetricTypeDefinition` objects. Custom types are stored in an IndexedDB `metricTypes` table. The form renderer reads the `fields` array and generates the appropriate input components. This means adding a new built-in type is: define the `MetricTypeDefinition`, add a feature folder, done.
 
-### Medication Catalog
+### Medication Profile Selection Model
 
-Medications use a three-level hierarchy: **drug name → brand → dosage**. This is stored as a separate set of catalog tables, independent of the entries table.
+Medication logging uses direct profile selection with the hierarchy:
+**molecule -> drug profile/formulation -> dose**.
 
-```typescript
-interface MedicationCatalogType {
-  id: string;            // UUID
-  name: string;          // e.g., "ACE Inhibitor", "Statin"
-  sortOrder: number;     // user-controllable ordering
-  createdAt: number;
-}
+- **Molecule** is the pharmacological class key (e.g. `methylphenidate`, `lisdexamfetamine`).
+- **Drug profile** is the actual formulation/brand model (e.g. Concerta, Ritalin LA, Adderall XR).
+- **Dose** comes from `Drug.availableDoses` presets, with manual override allowed in the form.
 
-interface MedicationCatalogBrand {
-  id: string;
-  typeId: string;        // FK → MedicationCatalogType.id
-  name: string;          // e.g., "Lisinopril", "Ramipril"
-  defaultRoute?: string; // e.g., "oral" — profile-level metadata, not selected on each log
-  doseUnit?: string;     // canonical unit for the brand (e.g., "mg"), reused by dosage options
-  sortOrder: number;
-  createdAt: number;
-}
+The built-in drug library is static code data and custom profiles are stored in IndexedDB (`customDrugs` table). Historical catalog tables (`medCatalogTypes`, `medCatalogBrands`, `medCatalogDosages`) remain in schema for backward compatibility and export parity, but are no longer the primary source for medication logging.
 
-interface MedicationCatalogDosage {
-  id: string;
-  brandId: string;       // FK → MedicationCatalogBrand.id
-  dose: number;          // e.g., 10
-  unit: string;          // e.g., "mg"
-  sortOrder: number;
-  createdAt: number;
-}
-```
+#### Why profiles are selected directly
 
-#### Why a catalog separate from entries
+Direct profile selection aligns with PK modelling requirements:
 
-The catalog is an **input aid** — it populates dropdowns and enables fast selection. When a medication entry is saved, the entry's `data` stores the resolved values as flat strings/numbers (`drugName: "ACE Inhibitor"`, `brand: "Lisinopril"`, `dose: 10`, `doseUnit: "mg"`), **not** foreign keys to the catalog. This means:
-
-- Entries are self-describing — they remain readable even if the catalog is modified, items are renamed, or the catalog is wiped.
-- The catalog can evolve without affecting historical data.
-- Sync (Phase 3) replicates entries and catalog independently.
-- Export includes both entries and catalog, but entries are interpretable on their own.
+- each logged dose has an unambiguous PK profile (`drugId`)
+- molecule and formulation naming are consistent (`drugName` = molecule label, `brand` = formulation label)
+- no additional user-defined linking layer is needed between medication names and PK profiles
 
 #### Autofill behaviour
 
-The medication form stores the last-used combination as a setting (`lastMedication: { typeId, brandId, dosageId }`). On opening the form:
-1. The type, brand, and dosage dropdowns pre-select to the last-used values.
-2. The user taps "Save" immediately if it's the same medication as last time.
-3. If they change the type, brand and dosage dropdowns reset. If they change brand, dosage resets.
+The medication form stores the last-used selection as:
+
+```typescript
+lastMedication: {
+  molecule: Molecule;
+  drugId: string;
+  dose: number;
+  withFood: boolean;
+}
+```
+
+On opening the form, molecule/profile/dose defaults are restored if that profile still exists.
 
 ### Drug Library (Pharmacokinetic Parameters)
 
@@ -462,8 +448,8 @@ The medication entry data gains additional fields for PK modelling:
 
 ```typescript
 interface MedicationData {
-  drugName: string;              // resolved text (existing)
-  brand: string;                 // resolved text (existing)
+  drugName: string;              // molecule label (resolved text)
+  brand: string;                 // formulation/profile label (resolved text)
   dose: number;                  // (existing)
   doseUnit: string;              // (existing)
   route?: string;                // (existing)
@@ -592,7 +578,7 @@ db.version(2).stores({
 
 - **`entries`**: All health data points (medications, BP, weight, height, cognitive tests, meals, notes). Indexed on `[type+occurredAt]` for filtered range queries.
 - **`metricTypes`**: Custom metric type definitions (Phase 2). Built-in types live in code.
-- **`medCatalogTypes`**, **`medCatalogBrands`**, **`medCatalogDosages`**: The three levels of the medication catalog hierarchy.
+- **`medCatalogTypes`**, **`medCatalogBrands`**, **`medCatalogDosages`**: Legacy medication catalog hierarchy tables retained for compatibility/export.
 - **`customDrugs`**: User-added drug entries with PK parameters. Library drugs are in code.
 - **`mealTemplates`**: Saved food items with pre-filled nutritional data.
 - **`settings`**: Key-value store for user preferences (unit system, accent colour, profile data, last sync timestamp, last-used medication, etc.).

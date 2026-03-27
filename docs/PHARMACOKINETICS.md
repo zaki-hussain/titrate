@@ -396,7 +396,7 @@ Identical pharmacokinetics to Elvanse. Same phases, food effect, and formulation
 | `molecule` | `mixed_amphetamine_salts` |
 | `releaseType` | `ir` |
 | `tHalfHr` | 10.0 |
-| `availableDoses` | 5, 7.5, 10, 12.5, 15, 20, 25, 30 mg |
+| `availableDoses` | 5, 7.5, 10, 12.5, 15, 20, 30 mg |
 
 **Phases:**
 
@@ -524,7 +524,7 @@ Identical pharmacokinetics to Elvanse. Same phases, food effect, and formulation
 
 **Food effect:** `tLagShiftHr`: 2.0, `kAMultiplier`: 0.91
 
-**Notes:** Selective norepinephrine reuptake inhibitor with partial 5-HT2C agonist activity (NOT a stimulant). XR capsule. FDA-approved for ADHD in 2021 (children 6–17), 2022 (adults). Tmax ~5 hr (median, range 3–9 hr). Food effect is minimal and within bioequivalence limits: high-fat meal decreases Cmax by ~9%, AUC by ~8%, and delays Tmax by ~2 hr. FDA label states "administer with or without food." CYP2D6 poor metabolisers show only modestly higher exposure (~21% Cmax, ~26% AUC). Clinically important: viloxazine is a CYP1A2 inhibitor — contraindicated with sensitive CYP1A2 substrates. FDA NDA 211964 (Supernus); Wang et al. 2022, Eur J Drug Metab Pharmacokinet 47(1):69–79 (PMC8752548).
+**Notes:** Selective norepinephrine reuptake inhibitor with partial 5-HT2C agonist activity (NOT a stimulant). XR capsule. FDA-approved for ADHD in 2021 (children 6–17), 2022 (adults). Tmax ~5 hr (median, range 3–9 hr). Food effect is minimal and within bioequivalence limits: high-fat meal decreases Cmax by ~9%, AUC by ~8%, and delays Tmax by ~2 hr. FDA label states "administer with or without food." CYP2D6 poor metabolisers show only modestly higher exposure (~21% Cmax, ~26% AUC). Clinically important: viloxazine is a CYP1A2 inhibitor — contraindicated with sensitive CYP1A2 substrates. Capsules are available in 100 mg, 150 mg, and 200 mg strengths; higher adult totals (e.g. 400-600 mg/day) are achieved by combining capsules, not by a single higher-strength capsule. FDA NDA 211964 (Supernus); Wang et al. 2022, Eur J Drug Metab Pharmacokinet 47(1):69–79 (PMC8752548).
 
 ---
 

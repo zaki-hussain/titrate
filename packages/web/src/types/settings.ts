@@ -1,11 +1,16 @@
-import type { HeightUnit, WeightUnit } from "@/types/metrics";
+import type { HeightUnit, Molecule, WeightUnit } from "@/types/metrics";
 
 export type ThemeMode = "dark" | "light";
 
 export interface LastMedicationSetting {
-  typeId: string;
-  brandId: string;
-  dosageId: string;
+  molecule?: Molecule;
+  drugId?: string;
+  dose?: number;
+  withFood?: boolean;
+  // Legacy shape retained for compatibility with older stored settings.
+  typeId?: string;
+  brandId?: string;
+  dosageId?: string;
 }
 
 export interface ProfileSettings {
@@ -20,7 +25,6 @@ export interface Settings {
   theme?: ThemeMode;
   lastMedication?: LastMedicationSetting;
   lastSyncTimestamp?: number;
-  medTypeDrugLinks?: Record<string, string>;
   dateOfBirth?: string;
   sex?: "male" | "female" | "other";
   heightUnit?: HeightUnit;

@@ -32,12 +32,12 @@ These features ship first. The app is usable day-one for manual health logging.
 
 | Feature | Detail |
 |---|---|
-| **Medication logging** | Hierarchical selection: drug name → brand → dosage, with cascading dropdowns. All options are user-defined and manageable in-app (add new drug names, brands, dosages at any time). The form autofills with the most recently used combination so daily logging is ≤ 2 taps. Support multiple entries per day. See [Medication Catalog](#medication-catalog) for the full model. |
+| **Medication logging** | Direct profile selection: molecule → drug profile → dose. Users choose from the built-in PK drug library (or custom profiles they create), then set dose/time. The form autofills with the most recently used molecule+profile+dose combination so daily logging is ≤ 2 taps. Support multiple entries per day. See [Medication Catalog](#medication-catalog) for the full model. |
 | **Blood pressure logging** | Systolic, diastolic (mmHg). Optional: pulse (bpm), arm used, body position. |
 | **Weight logging** | Value in kg or lbs. Unit preference stored in settings. |
 | **Entry history** | Scrollable, filterable list of all logged entries, grouped by date. Filter by metric type. |
 | **Basic trend charts** | Line charts for weight and blood pressure over a selectable time range (7d / 30d / 90d / all). |
-| **Quick-add flow** | From the home screen, ≤ 2 taps to reach a pre-filled entry form. Medication form auto-selects the most recently used type+brand+dose combo. |
+| **Quick-add flow** | From the home screen, ≤ 2 taps to reach a pre-filled entry form. Medication form auto-selects the most recently used molecule+profile+dose combo. |
 | **Entry editing & deletion** | All entries are editable and deletable. Editing requires tapping into a detail view first (not inline) to prevent accidental changes. Deletion requires a confirmation modal ("Delete this entry? This cannot be undone."). |
 | **Timestamp handling** | When logging, time defaults to "Now." The user can manually edit it to any past time (for entries logged after the fact). The database stores `occurredAt` (when the event happened) separately from `createdAt` (when it was recorded). See [Timestamp Semantics](#timestamp-semantics). |
 | **Dark theme** | Dark background, light text, single accent colour. Theme values defined as CSS custom properties. |
@@ -97,31 +97,31 @@ Not planned, but the architecture should not prevent them.
 
 ## Medication Catalog
 
-Medication logging uses a three-level hierarchy: **drug name → brand → dosage**. This lets you quickly select your usual medication while keeping the data structured enough for meaningful analysis later.
+Medication logging uses direct PK drug profiles. The conceptual hierarchy is: **molecule → formulation/profile → dose**. This keeps logging simple while preserving pharmacokinetic fidelity.
 
 ### Hierarchy
 
 ```
-Drug Name (e.g., "Methylphenidate", "Lisdexamfetamine", "Atomoxetine")
-  └── Brand (e.g., "Concerta", "Medikinet XL", "Ritalin")
-        └── Dosage (e.g., "18 mg", "36 mg", "54 mg")
+Molecule (e.g., "Methylphenidate", "Lisdexamfetamine", "Atomoxetine")
+  └── Drug profile (e.g., "Concerta", "Medikinet XL", "Ritalin")
+        └── Dose strength (e.g., "18 mg", "36 mg", "54 mg")
 ```
 
 ### How it works
 
-1. **Drug name dropdown**: Lists all drug names the user has defined. Selecting one filters the brand dropdown.
-2. **Brand dropdown**: Lists brands associated with the selected drug name. Selecting one filters the dosage dropdown.
-3. **Dosage dropdown**: Lists dosages associated with the selected brand.
-4. **Autofill**: On opening the medication form, the last-used drug name+brand+dosage combination is pre-selected. For daily medications that don't change, logging is just: open form → confirm → save.
-5. **Adding new options**: Each dropdown has an "+ Add new" option at the bottom. Tapping it opens an inline field to type a new value and save it to the catalog. New drug names, brands, and dosages can also be managed in a dedicated "Manage Medications" section of Settings.
+1. **Molecule dropdown**: Lists molecules represented in the library and custom profiles.
+2. **Drug profile dropdown**: Lists profiles filtered to the selected molecule (library + custom).
+3. **Dose presets + manual dose input**: Presets come from the selected profile's `availableDoses`; users can still type a custom dose.
+4. **Autofill**: On opening the medication form, the last-used molecule+profile+dose combination is pre-selected. For daily medications that don't change, logging is just: open form → confirm → save.
+5. **Managing profiles**: "Manage Medications" in Settings shows all library profiles (read-only) and lets users create/delete custom profiles with full PK parameters.
 
 ### Pre-built drug library
 
 The app ships with a pre-populated catalog of ADHD medications with full pharmacokinetic parameters. Library drugs have `isCustom: false` and cannot be deleted (only hidden). Users can add custom drugs with `isCustom: true`. The library includes all common methylphenidate formulations (Ritalin, Ritalin LA, Concerta, Delmosart, Equasym XL, Medikinet XL), amphetamine formulations (Elvanse/Vyvanse, Dexamfetamine, Adderall, Adderall XR), and non-stimulants (Strattera, Intuniv, Tenex, Qelbree). See [PHARMACOKINETICS.md](PHARMACOKINETICS.md) for the complete library.
 
-### Why drug name and brand metadata matter
+### Why molecule and profile metadata matter
 
-Drug name and brand-level profile metadata (molecule, release mechanism, pharmacokinetic parameters) enable:
+Molecule and formulation-level profile metadata (release mechanism, pharmacokinetic parameters) enable:
 - Predicted plasma concentration curves after dosing
 - Correlation of cognitive test results with estimated drug levels
 - Understanding of food effects on absorption
@@ -178,11 +178,11 @@ These are the built-in metric types that ship with Phase 1. The data model treat
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
-| `drugName` | string | yes | Drug name selected from user-defined catalog. |
-| `brand` | string | yes | Brand/generic name (e.g., "Lisinopril"). Filtered by selected type. |
+| `drugName` | string | yes | Molecule label (e.g., "Methylphenidate"). |
+| `brand` | string | yes | Formulation/profile name (e.g., "Concerta", "Ritalin LA"). |
 | `dose` | number | yes | |
 | `doseUnit` | string | yes | Unit options are sourced from existing catalog values and can grow over time. |
-| `route` | enum (oral, sublingual, topical, inhaled, injection, other) | no | Stored as brand profile metadata and inherited when logging. |
+| `route` | enum (oral, sublingual, topical, inhaled, injection, other) | no | Optional route metadata (not required for PK profile selection flow). |
 | `notes` | string | no | |
 
 ### Blood Pressure
@@ -283,8 +283,8 @@ Sleep data structure is deferred. The shape of sleep data depends on which weara
 
 ## User Stories (Phase 1)
 
-1. As a user, I open the app on my phone and within two taps I have logged that I took 10 mg of Lisinopril at 8:00 AM — the form remembers my usual medication and pre-fills everything.
-2. As a user, I switch to a new brand of ACE inhibitor. I add the new brand and its dosages to my medication catalog, and from now on it appears in the dropdown.
+1. As a user, I open the app on my phone and within two taps I have logged that I took 36 mg of Concerta at 8:00 AM — the form remembers my usual medication profile and pre-fills everything.
+2. As a user, I switch to a different methylphenidate formulation. I select that profile directly in the medication form, and if it is not in the library I add it as a custom profile in Settings.
 3. As a user, I log my blood pressure reading after a doctor's visit with systolic, diastolic, and pulse.
 4. As a user, I weigh myself in the morning and log it; the app shows me a line chart of the last 30 days.
 5. As a user, I scroll through my medication history to check whether I took my evening dose yesterday.

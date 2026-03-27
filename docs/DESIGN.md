@@ -408,12 +408,11 @@ A full-screen page for creating a new entry.
 │  (selecting Medication reveals:)   │
 │  ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─  │
 │                                    │
-│  Drug name: [Lisinopril      ▼]   │
-│            (+ Add new drug)        │
-│  Brand: [Lisinopril          ▼]   │
-│         (+ Add new brand)          │
-│  Dose:  [10 mg               ▼]   │
-│         (+ Add new dosage)         │
+│  Molecule: [Methylphenidate  ▼]   │
+│  Drug profile: [Concerta     ▼]   │
+│  Dose preset: [36 mg         ▼]   │
+│  Dose:  [36                 ] mg  │
+│  With food: [ ]                    │
 │  Time:  [Now · 9:15 AM    ✏ ]   │
 │  Notes: [                     ]   │
 │                                    │
@@ -422,10 +421,10 @@ A full-screen page for creating a new entry.
 └────────────────────────────────────┘
 ```
 
-- **Cascading dropdowns**: Selecting a drug name filters the brand dropdown to brands under that drug. Selecting a brand filters the dosage dropdown. Each dropdown has "+ Add new" at the bottom for inline creation.
-- **Units are catalog-driven**: Dosage units are not hardcoded. Units come from existing brand dosages and can be added when creating a new dosage.
-- **Autofill**: On opening, the form pre-selects the last-used drug+brand+dose combination. For daily medications that don't change, the user just confirms and saves.
-- **Route ownership**: Route is treated as part of the medication profile (brand-level metadata), not something selected every time in the logging form.
+- **Direct profile selection**: Selecting a molecule filters the drug profile dropdown to matching library/custom profiles. Dose presets come from the selected profile's available strengths.
+- **Dose entry**: Users can pick a dose preset or type a custom dose value in mg.
+- **Autofill**: On opening, the form pre-selects the last-used molecule+profile+dose combination. For daily medications that don't change, the user just confirms and saves.
+- **With-food toggle**: A dedicated toggle captures meal timing effects for PK modelling. Some profiles (for example Medikinet XL) default this to on.
 - **Time field**: Displays "Now" with the current time. Tapping the edit icon opens a time picker to set a past time (for entries logged after the fact). The label updates to show the manually set time instead of "Now."
 - Save button: full-width primary button at the bottom.
 - After save: brief success indicator (subtle toast or checkmark animation), then return to dashboard.
@@ -480,8 +479,8 @@ Opened by tapping any entry in the History or Dashboard. Shows full details in r
 │  💊 Medication                     │
 │  ─────────────────────────────     │
 │                                    │
-│  Drug name  Lisinopril             │
-│  Brand      Lisinopril             │
+│  Molecule   Methylphenidate        │
+│  Profile    Concerta               │
 │  Dose       10 mg                  │
 │  Time       8:00 AM                │
 │  Logged     9:15 AM                │
@@ -581,36 +580,34 @@ Opened by tapping any entry in the History or Dashboard. Shows full details in r
 
 ### Manage Medications (accessible from Settings)
 
-A dedicated page for managing the medication catalog hierarchy. Can also be reached via a link from the medication logging form.
+A dedicated page for managing drug profiles. Can also be reached via a link from the medication logging form.
 
 ```
 ┌────────────────────────────────────┐
 │ ← Manage Medications               │
 ├────────────────────────────────────┤
 │                                    │
-│  Lisinopril                        │
-│  ├── Lisinopril                    │
-│  │   ├── 5 mg                      │
-│  │   ├── 10 mg                     │
-│  │   └── 20 mg                     │
-│  └── Ramipril                      │
-│      ├── 2.5 mg                    │
-│      └── 5 mg                      │
+│  Library profiles (read-only)      │
+│  • Concerta (methylphenidate)      │
+│    XR OROS · t½ 3.5h · 18/27/36/54 │
+│  • Ritalin LA (methylphenidate)    │
+│    XR biphasic · t½ 3.5h           │
+│  • Vyvanse (lisdexamfetamine)      │
+│    XR prodrug · t½ 10.4h           │
 │                                    │
-│  Statin                            │
-│  └── Atorvastatin                  │
-│      ├── 10 mg                     │
-│      └── 20 mg                     │
+│  Custom profiles                    │
+│  • Generic MPH IR (custom)         │
+│    [Delete]                         │
 │                                    │
-│  [ + Add Drug Name ]               │
+│  [ Create custom profile ]          │
 │                                    │
 └────────────────────────────────────┘
 ```
 
-- Tree-style layout showing the full type → brand → dosage hierarchy.
-- Each node is tappable to edit its name or delete it (with confirmation if entries reference it).
-- "+" buttons at each level to add a new type, brand (under a type), or dosage (under a brand).
-- Deleting a catalog item does **not** delete entries that reference it — entries store resolved values, not references.
+- Library profiles are displayed with molecule, release type, half-life, dose strengths, and notes.
+- Custom profiles can be created with full PK parameters (phases, food effect, half-life, available doses).
+- Deleting a custom profile requires confirmation and warns if historical entries reference it.
+- Deleting a profile does **not** delete entries that reference it — entries store resolved values, not references.
 
 ---
 
@@ -700,9 +697,8 @@ At no point can a user accidentally modify or delete data. Every destructive or 
 
 ### Medication Catalog Management
 
-Two paths to manage the catalog:
-1. **During logging**: "+ Add new" links in each cascading dropdown open an inline field. Fast for adding a single new brand or dosage.
-2. **Settings → Manage Medications**: Full tree view for reorganising, renaming, or removing catalog items. Better for initial setup or bulk changes.
+One primary path to manage profiles:
+1. **Settings → Manage Medications**: Review read-only library profiles and create/delete custom PK profiles.
 
 ---
 
