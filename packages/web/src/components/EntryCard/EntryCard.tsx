@@ -1,0 +1,106 @@
+import { Link } from "react-router-dom";
+import { HeartPulse, Pill, Scale } from "lucide-react";
+import type { Entry } from "@/types/metrics";
+import styles from "@/components/EntryCard/EntryCard.module.css";
+
+interface EntryCardProps {
+  entry: Entry;
+}
+
+export function EntryCard({ entry }: EntryCardProps) {
+  const content = describeEntry(entry);
+
+  return (
+    <Link to={`/entry/${entry.id}`} className={styles.cardLink}>
+      <article className={styles.card}>
+        <div className={styles.left}>
+          <content.Icon className={styles.icon} aria-hidden="true" />
+          <div className={styles.textBlock}>
+            <p className={styles.primary}>{content.primary}</p>
+            <p className={styles.secondary}>{content.secondary}</p>
+          </div>
+        </div>
+        <time className={styles.time}>{formatTime(entry.occurredAt)}</time>
+      </article>
+    </Link>
+  );
+}
+
+function describeEntry(entry: Entry): {
+  Icon: typeof Pill;
+  primary: string;
+  secondary: string;
+} {
+  const data = toRecord(entry.data);
+  if (entry.type === "medication") {
+    const brand = asString(data.brand) ?? "Medication";
+    const dose = asNumber(data.dose);
+    const doseUnit = asString(data.doseUnit);
+    const medicationType = asString(data.medicationType) ?? "Medication";
+    const doseLabel =
+      typeof dose === "number" && doseUnit ? `${dose} ${doseUnit}` : "Dose not set";
+    return {
+      Icon: Pill,
+      primary: brand,
+      secondary: `${doseLabel} · ${medicationType}`,
+    };
+  }
+
+  if (entry.type === "blood-pressure") {
+    const systolic = asNumber(data.systolic);
+    const diastolic = asNumber(data.diastolic);
+    const pulse = asNumber(data.pulse);
+    const reading =
+      typeof systolic === "number" && typeof diastolic === "number"
+        ? `${systolic}/${diastolic} mmHg`
+        : "Blood pressure";
+
+    return {
+      Icon: HeartPulse,
+      primary: reading,
+      secondary: typeof pulse === "number" ? `Pulse ${pulse} bpm` : "Blood pressure entry",
+    };
+  }
+
+  if (entry.type === "weight") {
+    const value = asNumber(data.value);
+    const unit = asString(data.unit);
+    return {
+      Icon: Scale,
+      primary: typeof value === "number" && unit ? `${value} ${unit}` : "Weight",
+      secondary: "Weight entry",
+    };
+  }
+
+  return {
+    Icon: Pill,
+    primary: entry.type,
+    secondary: "Entry",
+  };
+}
+
+function toRecord(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" ? (value as Record<string, unknown>) : {};
+}
+
+function asString(value: unknown): string | undefined {
+  return typeof value === "string" ? value : undefined;
+}
+
+function asNumber(value: unknown): number | undefined {
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return value;
+  }
+  if (typeof value === "string") {
+    const parsed = Number.parseFloat(value);
+    return Number.isFinite(parsed) ? parsed : undefined;
+  }
+  return undefined;
+}
+
+function formatTime(timestamp: number): string {
+  return new Date(timestamp).toLocaleTimeString([], {
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}

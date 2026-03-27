@@ -1,0 +1,672 @@
+import { useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import { ArrowLeft } from "lucide-react";
+import { Button } from "@/components/Button/Button";
+import { ConfirmModal } from "@/components/ConfirmModal/ConfirmModal";
+import { Input } from "@/components/Input/Input";
+import { Select } from "@/components/Select/Select";
+import { useEntry } from "@/db/hooks";
+import { deleteEntry, updateEntry } from "@/db/operations";
+import type {
+  BloodPressureArm,
+  BloodPressurePosition,
+  MedicationDoseUnit,
+  MedicationRoute,
+  WeightUnit,
+} from "@/types/metrics";
+import styles from "@/pages/EntryDetailPage.module.css";
+
+const MED_ROUTE_OPTIONS = [
+  { value: "oral", label: "Oral" },
+  { value: "sublingual", label: "Sublingual" },
+  { value: "topical", label: "Topical" },
+  { value: "inhaled", label: "Inhaled" },
+  { value: "injection", label: "Injection" },
+  { value: "other", label: "Other" },
+];
+
+const BP_ARM_OPTIONS = [
+  { value: "", label: "Not set" },
+  { value: "left", label: "Left" },
+  { value: "right", label: "Right" },
+];
+
+const BP_POSITION_OPTIONS = [
+  { value: "", label: "Not set" },
+  { value: "sitting", label: "Sitting" },
+  { value: "standing", label: "Standing" },
+  { value: "lying", label: "Lying" },
+];
+
+const WEIGHT_UNIT_OPTIONS = [
+  { value: "kg", label: "kg" },
+  { value: "lbs", label: "lbs" },
+];
+
+interface MedicationEditState {
+  medicationType: string;
+  brand: string;
+  dose: string;
+  doseUnit: MedicationDoseUnit;
+  route: MedicationRoute;
+  occurredAt: string;
+  notes: string;
+}
+
+interface BloodPressureEditState {
+  systolic: string;
+  diastolic: string;
+  pulse: string;
+  arm: "" | BloodPressureArm;
+  position: "" | BloodPressurePosition;
+  occurredAt: string;
+  notes: string;
+}
+
+interface WeightEditState {
+  value: string;
+  unit: WeightUnit;
+  occurredAt: string;
+  notes: string;
+}
+
+type EditState =
+  | { kind: "medication"; value: MedicationEditState }
+  | { kind: "blood-pressure"; value: BloodPressureEditState }
+  | { kind: "weight"; value: WeightEditState };
+
+export function EntryDetailPage() {
+  const navigate = useNavigate();
+  const { id = "" } = useParams();
+  const entry = useEntry(id);
+
+  const [isEditing, setIsEditing] = useState(false);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [editState, setEditState] = useState<EditState | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  if (!entry) {
+    return (
+      <section className={styles.page}>
+        <button type="button" className={styles.backLink} onClick={() => navigate(-1)}>
+          <ArrowLeft size={18} aria-hidden="true" />
+          <span>Back</span>
+        </button>
+        <p className={styles.emptyText}>Entry not found.</p>
+      </section>
+    );
+  }
+
+  const startEditing = () => {
+    if (entry.type === "medication") {
+      const record = entry.data as Record<string, unknown>;
+      setEditState({
+        kind: "medication",
+        value: {
+          medicationType:
+            typeof record.medicationType === "string" ? record.medicationType : "",
+          brand: typeof record.brand === "string" ? record.brand : "",
+          dose:
+            typeof record.dose === "number"
+              ? String(record.dose)
+              : typeof record.dose === "string"
+                ? record.dose
+                : "",
+          doseUnit: isMedicationDoseUnit(record.doseUnit) ? record.doseUnit : "mg",
+          route: isMedicationRoute(record.route) ? record.route : "oral",
+          occurredAt: toDateTimeLocalString(new Date(entry.occurredAt)),
+          notes: typeof record.notes === "string" ? record.notes : "",
+        },
+      });
+    } else if (entry.type === "blood-pressure") {
+      const record = entry.data as Record<string, unknown>;
+      setEditState({
+        kind: "blood-pressure",
+        value: {
+          systolic:
+            typeof record.systolic === "number" ? String(record.systolic) : "",
+          diastolic:
+            typeof record.diastolic === "number" ? String(record.diastolic) : "",
+          pulse: typeof record.pulse === "number" ? String(record.pulse) : "",
+          arm: isBloodPressureArm(record.arm) ? record.arm : "",
+          position: isBloodPressurePosition(record.position) ? record.position : "",
+          occurredAt: toDateTimeLocalString(new Date(entry.occurredAt)),
+          notes: typeof record.notes === "string" ? record.notes : "",
+        },
+      });
+    } else if (entry.type === "weight") {
+      const record = entry.data as Record<string, unknown>;
+      setEditState({
+        kind: "weight",
+        value: {
+          value: typeof record.value === "number" ? String(record.value) : "",
+          unit: isWeightUnit(record.unit) ? record.unit : "kg",
+          occurredAt: toDateTimeLocalString(new Date(entry.occurredAt)),
+          notes: typeof record.notes === "string" ? record.notes : "",
+        },
+      });
+    } else {
+      return;
+    }
+
+    setIsEditing(true);
+  };
+
+  const cancelEditing = () => {
+    setIsEditing(false);
+    setEditState(null);
+  };
+
+  const saveEdit = async () => {
+    if (!editState) {
+      return;
+    }
+
+    const occurredAtTimestamp = new Date(editState.value.occurredAt).getTime();
+    if (!Number.isFinite(occurredAtTimestamp)) {
+      return;
+    }
+
+    try {
+      setIsSaving(true);
+      if (editState.kind === "medication") {
+        const dose = Number.parseFloat(editState.value.dose);
+        if (!Number.isFinite(dose) || dose <= 0) {
+          return;
+        }
+
+        await updateEntry(entry.id, {
+          occurredAt: occurredAtTimestamp,
+          data: {
+            medicationType: editState.value.medicationType.trim(),
+            brand: editState.value.brand.trim(),
+            dose,
+            doseUnit: editState.value.doseUnit,
+            route: editState.value.route,
+            notes: editState.value.notes.trim() || undefined,
+          },
+        });
+      } else if (editState.kind === "blood-pressure") {
+        const systolic = Number.parseInt(editState.value.systolic, 10);
+        const diastolic = Number.parseInt(editState.value.diastolic, 10);
+        const pulse = editState.value.pulse
+          ? Number.parseInt(editState.value.pulse, 10)
+          : undefined;
+        if (!Number.isFinite(systolic) || !Number.isFinite(diastolic)) {
+          return;
+        }
+
+        await updateEntry(entry.id, {
+          occurredAt: occurredAtTimestamp,
+          data: {
+            systolic,
+            diastolic,
+            pulse: Number.isFinite(pulse ?? Number.NaN) ? pulse : undefined,
+            arm: editState.value.arm || undefined,
+            position: editState.value.position || undefined,
+            notes: editState.value.notes.trim() || undefined,
+          },
+        });
+      } else {
+        const value = Number.parseFloat(editState.value.value);
+        if (!Number.isFinite(value) || value <= 0) {
+          return;
+        }
+
+        await updateEntry(entry.id, {
+          occurredAt: occurredAtTimestamp,
+          data: {
+            value,
+            unit: editState.value.unit,
+            notes: editState.value.notes.trim() || undefined,
+          },
+        });
+      }
+
+      setIsEditing(false);
+      setEditState(null);
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const confirmDelete = async () => {
+    try {
+      setIsDeleting(true);
+      await deleteEntry(entry.id);
+      navigate("/history");
+    } finally {
+      setIsDeleting(false);
+      setShowDeleteModal(false);
+    }
+  };
+
+  return (
+    <section className={styles.page}>
+      <button type="button" className={styles.backLink} onClick={() => navigate(-1)}>
+        <ArrowLeft size={18} aria-hidden="true" />
+        <span>Back</span>
+      </button>
+
+      <header className={styles.header}>
+        <h2 className={styles.title}>Entry Detail</h2>
+      </header>
+
+      {!isEditing ? (
+        <div className={styles.readOnly}>
+          {renderReadOnlyFields(entry)}
+          <div className={styles.timestampRows}>
+            <div className={styles.row}>
+              <span className={styles.rowLabel}>Time</span>
+              <span className={styles.rowValue}>{formatDateTime(entry.occurredAt)}</span>
+            </div>
+            {entry.createdAt !== entry.occurredAt ? (
+              <div className={styles.row}>
+                <span className={styles.rowLabel}>Logged</span>
+                <span className={styles.rowValue}>{formatDateTime(entry.createdAt)}</span>
+              </div>
+            ) : null}
+          </div>
+          <div className={styles.actions}>
+            <Button variant="secondary" onClick={startEditing}>
+              Edit
+            </Button>
+            <Button variant="ghost" onClick={() => setShowDeleteModal(true)}>
+              Delete
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <div className={styles.editMode}>
+          {editState?.kind === "medication" ? (
+            <MedicationEditFields
+              value={editState.value}
+              onChange={(value) => setEditState({ kind: "medication", value })}
+            />
+          ) : null}
+          {editState?.kind === "blood-pressure" ? (
+            <BloodPressureEditFields
+              value={editState.value}
+              onChange={(value) => setEditState({ kind: "blood-pressure", value })}
+            />
+          ) : null}
+          {editState?.kind === "weight" ? (
+            <WeightEditFields
+              value={editState.value}
+              onChange={(value) => setEditState({ kind: "weight", value })}
+            />
+          ) : null}
+          <div className={styles.actions}>
+            <Button onClick={() => void saveEdit()} disabled={isSaving}>
+              {isSaving ? "Saving..." : "Save"}
+            </Button>
+            <Button variant="secondary" onClick={cancelEditing}>
+              Cancel
+            </Button>
+          </div>
+        </div>
+      )}
+
+      <ConfirmModal
+        open={showDeleteModal}
+        title="Delete this entry?"
+        description={buildDeleteSummary(entry)}
+        confirmLabel={isDeleting ? "Deleting..." : "Delete"}
+        onCancel={() => setShowDeleteModal(false)}
+        onConfirm={() => void confirmDelete()}
+      />
+    </section>
+  );
+}
+
+function renderReadOnlyFields(entry: {
+  type: string;
+  data: Record<string, unknown>;
+}) {
+  if (entry.type === "medication") {
+    const record = entry.data;
+    const rows = [
+      ["Type", getString(record.medicationType)],
+      ["Brand", getString(record.brand)],
+      [
+        "Dose",
+        `${getDisplayValue(record.dose)} ${getString(record.doseUnit) || ""}`.trim(),
+      ],
+      ["Route", getString(record.route)],
+      ["Notes", getString(record.notes) || "—"],
+    ];
+    return (
+      <div className={styles.fields}>
+        <h3 className={styles.metricHeading}>Medication</h3>
+        {rows.map(([label, value]) => (
+          <div key={label} className={styles.row}>
+            <span className={styles.rowLabel}>{label}</span>
+            <span className={styles.rowValue}>{value || "—"}</span>
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  if (entry.type === "blood-pressure") {
+    const record = entry.data;
+    const rows = [
+      ["Systolic", getDisplayValue(record.systolic)],
+      ["Diastolic", getDisplayValue(record.diastolic)],
+      ["Pulse", getDisplayValue(record.pulse) || "—"],
+      ["Arm", getString(record.arm) || "—"],
+      ["Position", getString(record.position) || "—"],
+      ["Notes", getString(record.notes) || "—"],
+    ];
+    return (
+      <div className={styles.fields}>
+        <h3 className={styles.metricHeading}>Blood Pressure</h3>
+        {rows.map(([label, value]) => (
+          <div key={label} className={styles.row}>
+            <span className={styles.rowLabel}>{label}</span>
+            <span className={styles.rowValue}>{value || "—"}</span>
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  if (entry.type === "weight") {
+    const record = entry.data;
+    const rows = [
+      ["Weight", `${getDisplayValue(record.value)} ${getString(record.unit) || ""}`.trim()],
+      ["Notes", getString(record.notes) || "—"],
+    ];
+    return (
+      <div className={styles.fields}>
+        <h3 className={styles.metricHeading}>Weight</h3>
+        {rows.map(([label, value]) => (
+          <div key={label} className={styles.row}>
+            <span className={styles.rowLabel}>{label}</span>
+            <span className={styles.rowValue}>{value || "—"}</span>
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  return <p className={styles.emptyText}>Unsupported entry type.</p>;
+}
+
+interface MedicationEditFieldsProps {
+  value: MedicationEditState;
+  onChange: (value: MedicationEditState) => void;
+}
+
+function MedicationEditFields({ value, onChange }: MedicationEditFieldsProps) {
+  return (
+    <div className={styles.formFields}>
+      <Input
+        label="Type"
+        value={value.medicationType}
+        onChange={(next) => onChange({ ...value, medicationType: next })}
+      />
+      <Input
+        label="Brand"
+        value={value.brand}
+        onChange={(next) => onChange({ ...value, brand: next })}
+      />
+      <Input
+        label="Dose"
+        type="number"
+        value={value.dose}
+        onChange={(next) => onChange({ ...value, dose: next })}
+        min={0}
+        step={0.01}
+      />
+      <Select
+        label="Dose unit"
+        value={value.doseUnit}
+        onChange={(next) => {
+          if (isMedicationDoseUnit(next)) {
+            onChange({ ...value, doseUnit: next });
+          }
+        }}
+        options={MED_DOSE_UNIT_OPTIONS}
+      />
+      <Select
+        label="Route"
+        value={value.route}
+        onChange={(next) => {
+          if (isMedicationRoute(next)) {
+            onChange({ ...value, route: next });
+          }
+        }}
+        options={MED_ROUTE_OPTIONS}
+      />
+      <Input
+        label="Time"
+        type="datetime-local"
+        value={value.occurredAt}
+        onChange={(next) => onChange({ ...value, occurredAt: next })}
+      />
+      <div className={styles.notesField}>
+        <label className={styles.notesLabel} htmlFor="edit-medication-notes">
+          Notes
+        </label>
+        <textarea
+          id="edit-medication-notes"
+          className={styles.notesInput}
+          value={value.notes}
+          onChange={(event) => onChange({ ...value, notes: event.target.value })}
+          rows={3}
+        />
+      </div>
+    </div>
+  );
+}
+
+const MED_DOSE_UNIT_OPTIONS = [
+  { value: "mg", label: "mg" },
+  { value: "mcg", label: "mcg" },
+  { value: "g", label: "g" },
+  { value: "mL", label: "mL" },
+  { value: "IU", label: "IU" },
+  { value: "units", label: "units" },
+  { value: "tablets", label: "tablets" },
+  { value: "capsules", label: "capsules" },
+  { value: "puffs", label: "puffs" },
+  { value: "drops", label: "drops" },
+  { value: "patches", label: "patches" },
+];
+
+interface BloodPressureEditFieldsProps {
+  value: BloodPressureEditState;
+  onChange: (value: BloodPressureEditState) => void;
+}
+
+function BloodPressureEditFields({ value, onChange }: BloodPressureEditFieldsProps) {
+  return (
+    <div className={styles.formFields}>
+      <Input
+        label="Systolic"
+        type="number"
+        value={value.systolic}
+        onChange={(next) => onChange({ ...value, systolic: next })}
+        min={1}
+        step={1}
+      />
+      <Input
+        label="Diastolic"
+        type="number"
+        value={value.diastolic}
+        onChange={(next) => onChange({ ...value, diastolic: next })}
+        min={1}
+        step={1}
+      />
+      <Input
+        label="Pulse"
+        type="number"
+        value={value.pulse}
+        onChange={(next) => onChange({ ...value, pulse: next })}
+        min={1}
+        step={1}
+      />
+      <Select
+        label="Arm"
+        value={value.arm}
+        onChange={(next) =>
+          onChange({ ...value, arm: isBloodPressureArm(next) ? next : "" })
+        }
+        options={BP_ARM_OPTIONS}
+      />
+      <Select
+        label="Position"
+        value={value.position}
+        onChange={(next) =>
+          onChange({
+            ...value,
+            position: isBloodPressurePosition(next) ? next : "",
+          })
+        }
+        options={BP_POSITION_OPTIONS}
+      />
+      <Input
+        label="Time"
+        type="datetime-local"
+        value={value.occurredAt}
+        onChange={(next) => onChange({ ...value, occurredAt: next })}
+      />
+      <div className={styles.notesField}>
+        <label className={styles.notesLabel} htmlFor="edit-bp-notes">
+          Notes
+        </label>
+        <textarea
+          id="edit-bp-notes"
+          className={styles.notesInput}
+          value={value.notes}
+          onChange={(event) => onChange({ ...value, notes: event.target.value })}
+          rows={3}
+        />
+      </div>
+    </div>
+  );
+}
+
+interface WeightEditFieldsProps {
+  value: WeightEditState;
+  onChange: (value: WeightEditState) => void;
+}
+
+function WeightEditFields({ value, onChange }: WeightEditFieldsProps) {
+  return (
+    <div className={styles.formFields}>
+      <Input
+        label="Weight"
+        type="number"
+        value={value.value}
+        onChange={(next) => onChange({ ...value, value: next })}
+        min={0}
+        step={0.01}
+      />
+      <Select
+        label="Unit"
+        value={value.unit}
+        onChange={(next) => {
+          if (isWeightUnit(next)) {
+            onChange({ ...value, unit: next });
+          }
+        }}
+        options={WEIGHT_UNIT_OPTIONS}
+      />
+      <Input
+        label="Time"
+        type="datetime-local"
+        value={value.occurredAt}
+        onChange={(next) => onChange({ ...value, occurredAt: next })}
+      />
+      <div className={styles.notesField}>
+        <label className={styles.notesLabel} htmlFor="edit-weight-notes">
+          Notes
+        </label>
+        <textarea
+          id="edit-weight-notes"
+          className={styles.notesInput}
+          value={value.notes}
+          onChange={(event) => onChange({ ...value, notes: event.target.value })}
+          rows={3}
+        />
+      </div>
+    </div>
+  );
+}
+
+function formatDateTime(timestamp: number): string {
+  return new Intl.DateTimeFormat(undefined, {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(new Date(timestamp));
+}
+
+function toDateTimeLocalString(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  const hours = String(date.getHours()).padStart(2, "0");
+  const minutes = String(date.getMinutes()).padStart(2, "0");
+  return `${year}-${month}-${day}T${hours}:${minutes}`;
+}
+
+function getString(value: unknown): string {
+  return typeof value === "string" ? value : "";
+}
+
+function getDisplayValue(value: unknown): string {
+  if (typeof value === "string") {
+    return value;
+  }
+  if (typeof value === "number") {
+    return String(value);
+  }
+  return "";
+}
+
+function buildDeleteSummary(entry: { type: string; data: Record<string, unknown>; occurredAt: number }) {
+  const time = formatDateTime(entry.occurredAt);
+  if (entry.type === "medication") {
+    const brand = getString(entry.data.brand) || "Medication";
+    const dose = getDisplayValue(entry.data.dose);
+    const unit = getString(entry.data.doseUnit);
+    return `Medication: ${brand}${dose ? ` (${dose}${unit ? ` ${unit}` : ""})` : ""} · ${time}. This cannot be undone.`;
+  }
+  if (entry.type === "blood-pressure") {
+    const systolic = getDisplayValue(entry.data.systolic);
+    const diastolic = getDisplayValue(entry.data.diastolic);
+    return `Blood Pressure: ${systolic}/${diastolic} mmHg · ${time}. This cannot be undone.`;
+  }
+  if (entry.type === "weight") {
+    const value = getDisplayValue(entry.data.value);
+    const unit = getString(entry.data.unit);
+    return `Weight: ${value}${unit ? ` ${unit}` : ""} · ${time}. This cannot be undone.`;
+  }
+  return `Delete this entry from ${time}? This cannot be undone.`;
+}
+
+function isMedicationRoute(value: unknown): value is MedicationRoute {
+  return typeof value === "string" && MED_ROUTE_OPTIONS.some((option) => option.value === value);
+}
+
+function isMedicationDoseUnit(value: unknown): value is MedicationDoseUnit {
+  return (
+    typeof value === "string" &&
+    MED_DOSE_UNIT_OPTIONS.some((option) => option.value === value)
+  );
+}
+
+function isBloodPressureArm(value: unknown): value is BloodPressureArm {
+  return value === "left" || value === "right";
+}
+
+function isBloodPressurePosition(value: unknown): value is BloodPressurePosition {
+  return value === "sitting" || value === "standing" || value === "lying";
+}
+
+function isWeightUnit(value: unknown): value is WeightUnit {
+  return value === "kg" || value === "lbs";
+}
