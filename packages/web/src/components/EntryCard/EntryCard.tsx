@@ -26,6 +26,15 @@ export function EntryCard({ entry }: EntryCardProps) {
           <div className={styles.textBlock}>
             <p className={styles.primary}>{content.primary}</p>
             <p className={styles.secondary}>{content.secondary}</p>
+            {content.tags && content.tags.length > 0 ? (
+              <div className={styles.tagList} aria-label="Note tags">
+                {content.tags.map((tag) => (
+                  <span key={tag} className={styles.tagPill}>
+                    {tag}
+                  </span>
+                ))}
+              </div>
+            ) : null}
           </div>
         </div>
         <time className={styles.time}>{formatTime(entry.occurredAt)}</time>
@@ -38,6 +47,7 @@ function describeEntry(entry: Entry): {
   Icon: typeof Pill;
   primary: string;
   secondary: string;
+  tags?: string[];
 } {
   const data = toRecord(entry.data);
   if (entry.type === "medication") {
@@ -104,11 +114,13 @@ function describeEntry(entry: Entry): {
 
   if (entry.type === "note") {
     const text = asString(data.text) ?? "";
+    const tags = asStringArray(data.tags);
     const excerpt = text.length > 50 ? `${text.slice(0, 50)}...` : text;
     return {
       Icon: StickyNote,
       primary: excerpt || "Note",
       secondary: "Note entry",
+      tags,
     };
   }
 
@@ -200,6 +212,14 @@ function asNumber(value: unknown): number | undefined {
     return Number.isFinite(parsed) ? parsed : undefined;
   }
   return undefined;
+}
+
+function asStringArray(value: unknown): string[] | undefined {
+  if (!Array.isArray(value)) {
+    return undefined;
+  }
+  const tags = value.filter((item): item is string => typeof item === "string" && item.trim().length > 0);
+  return tags.length > 0 ? tags : undefined;
 }
 
 function capitalize(value: string): string {

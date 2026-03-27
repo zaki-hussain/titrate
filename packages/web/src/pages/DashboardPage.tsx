@@ -4,7 +4,10 @@ import {
   HeartPulse,
   Pill,
   Plus,
+  Ruler,
   Scale,
+  StickyNote,
+  UtensilsCrossed,
   type LucideIcon,
 } from "lucide-react";
 import { EntryCard } from "@/components/EntryCard/EntryCard";
@@ -26,16 +29,13 @@ export function DashboardPage() {
   const availableDrugs = [...DRUG_LIBRARY, ...customDrugs];
   const todayEntries = entries.filter((entry) => isToday(entry.occurredAt));
   const recentEntries = todayEntries.slice(0, MAX_RECENT_ENTRIES);
-  const medicationCount = todayEntries.filter(
-    (entry) => entry.type === "medication",
-  ).length;
-  const cognitiveTestCount = todayEntries.filter(
-    (entry) => entry.type === "cognitive-test",
-  ).length;
+  const medicationCount = todayEntries.filter((entry) => entry.type === "medication").length;
+  const cognitiveTestCount = todayEntries.filter((entry) => entry.type === "cognitive-test").length;
+  const mealCount = todayEntries.filter((entry) => entry.type === "meal").length;
+  const noteCount = todayEntries.filter((entry) => entry.type === "note").length;
+
   const latestDrugProfile = resolveLatestTodayDrugProfile(todayEntries, availableDrugs);
-  const pkDoses = latestDrugProfile
-    ? buildPkDoses(todayEntries, latestDrugProfile)
-    : [];
+  const pkDoses = latestDrugProfile ? buildPkDoses(todayEntries, latestDrugProfile) : [];
   const shouldShowPkChart = Boolean(latestDrugProfile && pkDoses.length > 0);
 
   return (
@@ -67,16 +67,41 @@ export function DashboardPage() {
           detail="latest today"
           to="/log?type=weight"
         />
+        <SummaryLinkCard
+          icon={Brain}
+          label="Cognitive Tests"
+          value={String(cognitiveTestCount)}
+          detail="completed today"
+          to="/tests"
+        />
+        <SummaryLinkCard
+          icon={UtensilsCrossed}
+          label="Meals"
+          value={String(mealCount)}
+          detail="logged today"
+          to="/log?type=meal"
+        />
+        <SummaryLinkCard
+          icon={StickyNote}
+          label="Notes"
+          value={String(noteCount)}
+          detail="logged today"
+          to="/log?type=note"
+        />
         <SummaryLinkCard icon={Plus} label="+ Add entry" value="" detail="" to="/log" accent />
-        {cognitiveTestCount > 0 ? (
-          <SummaryLinkCard
-            icon={Brain}
-            label="Cognitive Tests"
-            value={String(cognitiveTestCount)}
-            detail="completed today"
-            to="/tests"
-          />
-        ) : null}
+      </div>
+
+      <div className={styles.quickActionsWrap}>
+        <h3 className={styles.sectionTitle}>Quick actions</h3>
+        <div className={styles.quickActionsGrid}>
+          <QuickActionLink icon={Pill} label="Medication" to="/log?type=medication" />
+          <QuickActionLink icon={HeartPulse} label="Blood Pressure" to="/log?type=blood-pressure" />
+          <QuickActionLink icon={Scale} label="Weight" to="/log?type=weight" />
+          <QuickActionLink icon={Ruler} label="Height" to="/log?type=height" />
+          <QuickActionLink icon={Brain} label="Cognitive Test" to="/tests" />
+          <QuickActionLink icon={UtensilsCrossed} label="Meal" to="/log?type=meal" />
+          <QuickActionLink icon={StickyNote} label="Note" to="/log?type=note" />
+        </div>
       </div>
 
       {shouldShowPkChart && latestDrugProfile ? (
@@ -130,6 +155,21 @@ function SummaryLinkCard({
         {value ? <p className={styles.statValue}>{value}</p> : null}
         {detail ? <p className={styles.statDetail}>{detail}</p> : null}
       </Card>
+    </Link>
+  );
+}
+
+interface QuickActionLinkProps {
+  icon: LucideIcon;
+  label: string;
+  to: string;
+}
+
+function QuickActionLink({ icon: Icon, label, to }: QuickActionLinkProps) {
+  return (
+    <Link to={to} className={styles.quickAction}>
+      <Icon className={styles.quickActionIcon} aria-hidden="true" />
+      <span className={styles.quickActionLabel}>{label}</span>
     </Link>
   );
 }
