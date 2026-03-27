@@ -87,6 +87,7 @@
 .itemActions {
   display: flex;
   gap: var(--space-2);
+  flex-wrap: wrap;
 }
 
 .actionButton {
@@ -211,6 +212,18 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
+}
+
+.inlineUnitRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: end;
+}
+
+.inlineUnitInputWrap {
+  flex: 1;
+  min-width: 10rem;
 }
 
 .addTypeCard {

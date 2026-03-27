@@ -6,6 +6,7 @@ import type {
   MedicationCatalogDosage,
   MedicationCatalogType,
   MedicationDoseUnit,
+  MedicationRoute,
 } from "@/types/metrics";
 import type { SettingRecord } from "@/types/settings";
 
@@ -59,6 +60,8 @@ export async function createMedType(name: string): Promise<MedicationCatalogType
 export async function createMedBrand(
   typeId: string,
   name: string,
+  defaultRoute?: MedicationRoute,
+  doseUnit?: MedicationDoseUnit,
 ): Promise<MedicationCatalogBrand> {
   const sortOrder = await nextSortOrder(
     db.medCatalogBrands.where("typeId").equals(typeId),
@@ -67,6 +70,8 @@ export async function createMedBrand(
     id: uuidv4(),
     typeId,
     name,
+    defaultRoute,
+    doseUnit,
     sortOrder,
     createdAt: Date.now(),
   };
@@ -80,6 +85,16 @@ export async function createMedDosage(
   dose: number,
   unit: MedicationDoseUnit,
 ): Promise<MedicationCatalogDosage> {
+  const normalizedUnit = unit.trim();
+  if (!normalizedUnit) {
+    throw new Error("Dosage unit is required.");
+  }
+
+  const existingBrandDosage = await db.medCatalogDosages
+    .where("brandId")
+    .equals(brandId)
+    .first();
+
   const sortOrder = await nextSortOrder(
     db.medCatalogDosages.where("brandId").equals(brandId),
   );
@@ -87,7 +102,7 @@ export async function createMedDosage(
     id: uuidv4(),
     brandId,
     dose,
-    unit,
+    unit: existingBrandDosage?.unit ?? normalizedUnit,
     sortOrder,
     createdAt: Date.now(),
   };
@@ -100,8 +115,13 @@ export async function updateMedType(id: string, name: string): Promise<void> {
   await db.medCatalogTypes.update(id, { name });
 }
 
-export async function updateMedBrand(id: string, name: string): Promise<void> {
-  await db.medCatalogBrands.update(id, { name });
+export async function updateMedBrand(
+  id: string,
+  name: string,
+  defaultRoute?: MedicationRoute,
+  doseUnit?: MedicationDoseUnit,
+): Promise<void> {
+  await db.medCatalogBrands.update(id, { name, defaultRoute, doseUnit });
 }
 
 export async function updateMedDosage(
@@ -109,7 +129,23 @@ export async function updateMedDosage(
   dose: number,
   unit: MedicationDoseUnit,
 ): Promise<void> {
-  await db.medCatalogDosages.update(id, { dose, unit });
+  const normalizedUnit = unit.trim();
+  if (!normalizedUnit) {
+    throw new Error("Dosage unit is required.");
+  }
+
+  const dosage = await db.medCatalogDosages.get(id);
+  if (!dosage) {
+    return;
+  }
+
+  await db.transaction("rw", db.medCatalogDosages, async () => {
+    await db.medCatalogDosages.update(id, { dose, unit: normalizedUnit });
+    await db.medCatalogDosages
+      .where("brandId")
+      .equals(dosage.brandId)
+      .modify({ unit: normalizedUnit });
+  });
 }
 
 export async function deleteMedType(id: string): Promise<void> {

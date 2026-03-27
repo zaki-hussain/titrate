@@ -32,7 +32,7 @@ These features ship first. The app is usable day-one for manual health logging.
 
 | Feature | Detail |
 |---|---|
-| **Medication logging** | Hierarchical selection: medication type → brand → dosage, with cascading dropdowns. All options are user-defined and manageable in-app (add new types, brands, dosages at any time). The form autofills with the most recently used combination so daily logging is ≤ 2 taps. Support multiple entries per day. See [Medication Catalog](#medication-catalog) for the full model. |
+| **Medication logging** | Hierarchical selection: drug name → brand → dosage, with cascading dropdowns. All options are user-defined and manageable in-app (add new drug names, brands, dosages at any time). The form autofills with the most recently used combination so daily logging is ≤ 2 taps. Support multiple entries per day. See [Medication Catalog](#medication-catalog) for the full model. |
 | **Blood pressure logging** | Systolic, diastolic (mmHg). Optional: pulse (bpm), arm used, body position. |
 | **Weight logging** | Value in kg or lbs. Unit preference stored in settings. |
 | **Entry history** | Scrollable, filterable list of all logged entries, grouped by date. Filter by metric type. |
@@ -85,31 +85,31 @@ Not planned, but the architecture should not prevent them.
 
 ## Medication Catalog
 
-Medication logging uses a three-level hierarchy: **type → brand → dosage**. This lets you quickly select your usual medication while keeping the data structured enough for meaningful analysis later.
+Medication logging uses a three-level hierarchy: **drug name → brand → dosage**. This lets you quickly select your usual medication while keeping the data structured enough for meaningful analysis later.
 
 ### Hierarchy
 
 ```
-Medication Type (e.g., "ACE Inhibitor", "Statin", "SSRI")
+Drug Name (e.g., "Lisinopril", "Atorvastatin", "Sertraline")
   └── Brand (e.g., "Lisinopril", "Ramipril")
         └── Dosage (e.g., "10 mg", "20 mg")
 ```
 
 ### How it works
 
-1. **Type dropdown**: Lists all medication types the user has defined. Selecting one filters the brand dropdown.
-2. **Brand dropdown**: Lists brands associated with the selected type. Selecting one filters the dosage dropdown.
+1. **Drug name dropdown**: Lists all drug names the user has defined. Selecting one filters the brand dropdown.
+2. **Brand dropdown**: Lists brands associated with the selected drug name. Selecting one filters the dosage dropdown.
 3. **Dosage dropdown**: Lists dosages associated with the selected brand.
-4. **Autofill**: On opening the medication form, the last-used type+brand+dosage combination is pre-selected. For daily medications that don't change, logging is just: open form → confirm → save.
-5. **Adding new options**: Each dropdown has an "+ Add new" option at the bottom. Tapping it opens an inline field to type a new value and save it to the catalog. New types, brands, and dosages can also be managed in a dedicated "Manage Medications" section of Settings.
+4. **Autofill**: On opening the medication form, the last-used drug name+brand+dosage combination is pre-selected. For daily medications that don't change, logging is just: open form → confirm → save.
+5. **Adding new options**: Each dropdown has an "+ Add new" option at the bottom. Tapping it opens an inline field to type a new value and save it to the catalog. New drug names, brands, and dosages can also be managed in a dedicated "Manage Medications" section of Settings.
 
-### Why medication type matters
+### Why drug name and brand metadata matter
 
-The type field (therapeutic category) is what makes correlation analysis possible. Grouping by brand alone is insufficient — if you switch from Lisinopril to Ramipril (both ACE inhibitors), you want to see "days I took an ACE inhibitor" as a continuous variable for correlation with blood pressure, not two separate unrelated series.
+Drug name and brand-level profile metadata (for example route today, and mechanism/release metadata in future) make medication trend and correlation analysis more meaningful while keeping the day-to-day logging flow fast.
 
 ### Data stored per medication entry
 
-When a medication entry is logged, the entry's `data` field stores the resolved values (`medicationType`, `brand`, `dose`, `doseUnit`) as flat strings/numbers — not foreign keys to the catalog. This means the entry remains self-describing even if the catalog changes later (e.g., you rename a type). The catalog is an input aid, not a normalisation requirement.
+When a medication entry is logged, the entry's `data` field stores the resolved values (`drugName`, `brand`, `dose`, `doseUnit`) as flat strings/numbers — not foreign keys to the catalog. This means the entry remains self-describing even if the catalog changes later (e.g., you rename a drug name). The catalog is an input aid, not a normalisation requirement.
 
 ---
 
@@ -154,11 +154,11 @@ These are the built-in metric types that ship with Phase 1. The data model treat
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
-| `medicationType` | string | yes | Therapeutic category (e.g., "ACE Inhibitor"). Selected from user-defined catalog. |
+| `drugName` | string | yes | Drug name selected from user-defined catalog. |
 | `brand` | string | yes | Brand/generic name (e.g., "Lisinopril"). Filtered by selected type. |
 | `dose` | number | yes | |
-| `doseUnit` | enum (mg, mcg, g, mL, IU, units, tablets, capsules, puffs, drops, patches) | yes | Default: mg. Options filtered by selected brand in catalog. |
-| `route` | enum (oral, sublingual, topical, inhaled, injection, other) | no | Default: oral |
+| `doseUnit` | string | yes | Unit options are sourced from existing catalog values and can grow over time. |
+| `route` | enum (oral, sublingual, topical, inhaled, injection, other) | no | Stored as brand profile metadata and inherited when logging. |
 | `notes` | string | no | |
 
 ### Blood Pressure

@@ -11,19 +11,9 @@ import type {
   BloodPressureArm,
   BloodPressurePosition,
   MedicationDoseUnit,
-  MedicationRoute,
   WeightUnit,
 } from "@/types/metrics";
 import styles from "@/pages/EntryDetailPage.module.css";
-
-const MED_ROUTE_OPTIONS = [
-  { value: "oral", label: "Oral" },
-  { value: "sublingual", label: "Sublingual" },
-  { value: "topical", label: "Topical" },
-  { value: "inhaled", label: "Inhaled" },
-  { value: "injection", label: "Injection" },
-  { value: "other", label: "Other" },
-];
 
 const BP_ARM_OPTIONS = [
   { value: "", label: "Not set" },
@@ -44,11 +34,10 @@ const WEIGHT_UNIT_OPTIONS = [
 ];
 
 interface MedicationEditState {
-  medicationType: string;
+  drugName: string;
   brand: string;
   dose: string;
   doseUnit: MedicationDoseUnit;
-  route: MedicationRoute;
   occurredAt: string;
   notes: string;
 }
@@ -89,7 +78,7 @@ export function EntryDetailPage() {
   if (!entry) {
     return (
       <section className={styles.page}>
-        <button type="button" className={styles.backLink} onClick={() => navigate(-1)}>
+        <button type="button" className={styles.backButton} onClick={() => navigate(-1)}>
           <ArrowLeft size={18} aria-hidden="true" />
           <span>Back</span>
         </button>
@@ -104,8 +93,7 @@ export function EntryDetailPage() {
       setEditState({
         kind: "medication",
         value: {
-          medicationType:
-            typeof record.medicationType === "string" ? record.medicationType : "",
+          drugName: getMedicationDrugName(record),
           brand: typeof record.brand === "string" ? record.brand : "",
           dose:
             typeof record.dose === "number"
@@ -114,7 +102,6 @@ export function EntryDetailPage() {
                 ? record.dose
                 : "",
           doseUnit: isMedicationDoseUnit(record.doseUnit) ? record.doseUnit : "mg",
-          route: isMedicationRoute(record.route) ? record.route : "oral",
           occurredAt: toDateTimeLocalString(new Date(entry.occurredAt)),
           notes: typeof record.notes === "string" ? record.notes : "",
         },
@@ -179,11 +166,10 @@ export function EntryDetailPage() {
         await updateEntry(entry.id, {
           occurredAt: occurredAtTimestamp,
           data: {
-            medicationType: editState.value.medicationType.trim(),
+            drugName: editState.value.drugName.trim(),
             brand: editState.value.brand.trim(),
             dose,
             doseUnit: editState.value.doseUnit,
-            route: editState.value.route,
             notes: editState.value.notes.trim() || undefined,
           },
         });
@@ -193,7 +179,12 @@ export function EntryDetailPage() {
         const pulse = editState.value.pulse
           ? Number.parseInt(editState.value.pulse, 10)
           : undefined;
-        if (!Number.isFinite(systolic) || !Number.isFinite(diastolic)) {
+        if (
+          !Number.isFinite(systolic) ||
+          !Number.isFinite(diastolic) ||
+          systolic <= 0 ||
+          diastolic <= 0
+        ) {
           return;
         }
 
@@ -244,7 +235,7 @@ export function EntryDetailPage() {
 
   return (
     <section className={styles.page}>
-      <button type="button" className={styles.backLink} onClick={() => navigate(-1)}>
+      <button type="button" className={styles.backButton} onClick={() => navigate(-1)}>
         <ArrowLeft size={18} aria-hidden="true" />
         <span>Back</span>
       </button>
@@ -327,13 +318,12 @@ function renderReadOnlyFields(entry: {
   if (entry.type === "medication") {
     const record = entry.data;
     const rows = [
-      ["Type", getString(record.medicationType)],
+      ["Drug name", getMedicationDrugName(record)],
       ["Brand", getString(record.brand)],
       [
         "Dose",
         `${getDisplayValue(record.dose)} ${getString(record.doseUnit) || ""}`.trim(),
       ],
-      ["Route", getString(record.route)],
       ["Notes", getString(record.notes) || "—"],
     ];
     return (
@@ -403,9 +393,9 @@ function MedicationEditFields({ value, onChange }: MedicationEditFieldsProps) {
   return (
     <div className={styles.formFields}>
       <Input
-        label="Type"
-        value={value.medicationType}
-        onChange={(next) => onChange({ ...value, medicationType: next })}
+        label="Drug name"
+        value={value.drugName}
+        onChange={(next) => onChange({ ...value, drugName: next })}
       />
       <Input
         label="Brand"
@@ -429,16 +419,6 @@ function MedicationEditFields({ value, onChange }: MedicationEditFieldsProps) {
           }
         }}
         options={MED_DOSE_UNIT_OPTIONS}
-      />
-      <Select
-        label="Route"
-        value={value.route}
-        onChange={(next) => {
-          if (isMedicationRoute(next)) {
-            onChange({ ...value, route: next });
-          }
-        }}
-        options={MED_ROUTE_OPTIONS}
       />
       <Input
         label="Time"
@@ -627,6 +607,16 @@ function getDisplayValue(value: unknown): string {
   return "";
 }
 
+function getMedicationDrugName(record: Record<string, unknown>): string {
+  if (typeof record.drugName === "string") {
+    return record.drugName;
+  }
+  if (typeof record.medicationType === "string") {
+    return record.medicationType;
+  }
+  return "";
+}
+
 function buildDeleteSummary(entry: { type: string; data: Record<string, unknown>; occurredAt: number }) {
   const time = formatDateTime(entry.occurredAt);
   if (entry.type === "medication") {
@@ -646,10 +636,6 @@ function buildDeleteSummary(entry: { type: string; data: Record<string, unknown>
     return `Weight: ${value}${unit ? ` ${unit}` : ""} · ${time}. This cannot be undone.`;
   }
   return `Delete this entry from ${time}? This cannot be undone.`;
-}
-
-function isMedicationRoute(value: unknown): value is MedicationRoute {
-  return typeof value === "string" && MED_ROUTE_OPTIONS.some((option) => option.value === value);
 }
 
 function isMedicationDoseUnit(value: unknown): value is MedicationDoseUnit {

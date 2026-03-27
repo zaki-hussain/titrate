@@ -226,9 +226,10 @@ Build the log entry page with the metric type selector and the full medication f
   - Metric type selector grid (Medication, Blood Pressure, Weight) — large tappable cards with icons
   - Selecting a type reveals the corresponding form below
 - `src/features/medications/MedicationForm.tsx` + CSS module:
-  - Cascading dropdowns: Type → Brand → Dosage (each using Select component with "add new" support)
-  - Changing type resets brand+dosage; changing brand resets dosage
-  - Route dropdown (oral, sublingual, etc.)
+  - Cascading dropdowns: Drug Name → Brand → Dosage (each using Select component with "add new" support)
+  - Changing drug name resets brand+dosage; changing brand resets dosage
+  - Route is taken from the selected brand profile (not entered in the log form)
+  - Dosage units are user-defined strings and reused from existing brand dosage units
   - Time field: defaults to "Now" (current time), editable via datetime-local input
   - Notes field: optional text input
   - Autofill: on mount, pre-select last-used type+brand+dosage from settings

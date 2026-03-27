@@ -21,28 +21,13 @@ import type {
   Entry,
   MedicationCatalogBrand,
   MedicationCatalogDosage,
-  MedicationDoseUnit,
 } from "@/types/metrics";
 import styles from "@/features/medications/MedicationCatalog.module.css";
-
-const DOSE_UNITS: MedicationDoseUnit[] = [
-  "mg",
-  "mcg",
-  "g",
-  "mL",
-  "IU",
-  "units",
-  "tablets",
-  "capsules",
-  "puffs",
-  "drops",
-  "patches",
-];
 
 type EditingState =
   | { kind: "type"; id: string; name: string }
   | { kind: "brand"; id: string; name: string }
-  | { kind: "dosage"; id: string; dose: string; unit: MedicationDoseUnit }
+  | { kind: "dosage"; id: string; dose: string; unit: string }
   | null;
 
 type PendingDelete =
@@ -52,7 +37,7 @@ type PendingDelete =
   | null;
 
 interface MedicationEntrySnapshot {
-  medicationType?: string;
+  drugName?: string;
   brand?: string;
   dose?: number;
   doseUnit?: string;
@@ -83,7 +68,7 @@ export function MedicationCatalog() {
 
   const [addingDosageBrandId, setAddingDosageBrandId] = useState<string | null>(null);
   const [newDosageDose, setNewDosageDose] = useState("");
-  const [newDosageUnit, setNewDosageUnit] = useState<MedicationDoseUnit>("mg");
+  const [newDosageUnit, setNewDosageUnit] = useState("mg");
 
   const medicationSnapshots = useMemo(
     () => medicationEntries.map(toMedicationEntrySnapshot),
@@ -159,7 +144,7 @@ export function MedicationCatalog() {
       return;
     }
 
-    await createMedDosage(addingDosageBrandId, parsedDose, newDosageUnit);
+    await createMedDosage(addingDosageBrandId, parsedDose, newDosageUnit.trim());
     setNewDosageDose("");
     setNewDosageUnit("mg");
     setAddingDosageBrandId(null);
@@ -198,7 +183,7 @@ export function MedicationCatalog() {
       return;
     }
 
-    await updateMedDosage(editing.id, parsedDose, editing.unit);
+    await updateMedDosage(editing.id, parsedDose, editing.unit.trim());
     setEditing(null);
   };
 
@@ -224,16 +209,16 @@ export function MedicationCatalog() {
         <Link to="/settings" className={styles.backLink}>
           &larr; Back to Settings
         </Link>
-        <h2 className={styles.title}>Manage Medications</h2>
+          <h2 className={styles.title}>Manage Medications</h2>
         <p className={styles.subtitle}>
-          Maintain your type, brand, and dosage catalog for quick medication logging.
+          Maintain your drug name, brand, dosage, and profile details for quick medication logging.
         </p>
       </header>
 
       <div className={styles.typeList}>
         {types.length === 0 ? (
           <Card className={styles.emptyState}>
-            <p className={styles.emptyText}>No medication types yet. Add your first type below.</p>
+            <p className={styles.emptyText}>No drug names yet. Add your first one below.</p>
           </Card>
         ) : null}
 
@@ -244,7 +229,7 @@ export function MedicationCatalog() {
               {editing?.kind === "type" && editing.id === type.id ? (
                 <form className={styles.inlineForm} onSubmit={(event) => void handleSaveEdit(event)}>
                   <label className={styles.inlineLabel} htmlFor={`edit-type-${type.id}`}>
-                    Type name
+                    Drug name
                   </label>
                   <input
                     id={`edit-type-${type.id}`}
@@ -308,7 +293,7 @@ export function MedicationCatalog() {
 
               <div className={styles.brandList}>
                 {typeBrands.length === 0 ? (
-                  <p className={styles.helperText}>No brands under this type yet.</p>
+                  <p className={styles.helperText}>No brands under this drug name yet.</p>
                 ) : null}
 
                 {typeBrands.map((brand) => {
@@ -431,23 +416,14 @@ export function MedicationCatalog() {
                                   >
                                     Unit
                                   </label>
-                                  <select
+                                  <input
                                     id={`edit-unit-${dosage.id}`}
-                                    className={styles.inlineSelect}
+                                    className={styles.inlineInput}
                                     value={editing.unit}
-                                    onChange={(event) => {
-                                      const nextUnit = event.target.value;
-                                      if (isDoseUnit(nextUnit)) {
-                                        setEditing({ ...editing, unit: nextUnit });
-                                      }
-                                    }}
-                                  >
-                                    {DOSE_UNITS.map((unit) => (
-                                      <option key={unit} value={unit}>
-                                        {unit}
-                                      </option>
-                                    ))}
-                                  </select>
+                                    onChange={(event) =>
+                                      setEditing({ ...editing, unit: event.target.value })
+                                    }
+                                  />
 
                                   <div className={styles.inlineActions}>
                                     <Button type="submit" variant="primary">
@@ -542,23 +518,12 @@ export function MedicationCatalog() {
                           <label className={styles.inlineLabel} htmlFor={`add-unit-${brand.id}`}>
                             Unit
                           </label>
-                          <select
+                          <input
                             id={`add-unit-${brand.id}`}
-                            className={styles.inlineSelect}
+                            className={styles.inlineInput}
                             value={newDosageUnit}
-                            onChange={(event) => {
-                              const nextUnit = event.target.value;
-                              if (isDoseUnit(nextUnit)) {
-                                setNewDosageUnit(nextUnit);
-                              }
-                            }}
-                          >
-                            {DOSE_UNITS.map((unit) => (
-                              <option key={unit} value={unit}>
-                                {unit}
-                              </option>
-                            ))}
-                          </select>
+                            onChange={(event) => setNewDosageUnit(event.target.value)}
+                          />
 
                           <div className={styles.inlineActions}>
                             <Button type="submit" variant="primary">
@@ -644,7 +609,7 @@ export function MedicationCatalog() {
         {isAddingType ? (
           <form className={styles.inlineForm} onSubmit={(event) => void handleAddType(event)}>
             <label className={styles.inlineLabel} htmlFor="add-medication-type">
-              Medication type name
+              Drug name
             </label>
             <input
               id="add-medication-type"
@@ -655,7 +620,7 @@ export function MedicationCatalog() {
             />
             <div className={styles.inlineActions}>
               <Button type="submit" variant="primary">
-                Add type
+                Add drug
               </Button>
               <Button
                 type="button"
@@ -671,7 +636,7 @@ export function MedicationCatalog() {
           </form>
         ) : (
           <Button variant="secondary" onClick={() => setIsAddingType(true)}>
-            + Add medication type
+            + Add drug name
           </Button>
         )}
       </Card>
@@ -703,8 +668,12 @@ function toMedicationEntrySnapshot(entry: Entry): MedicationEntrySnapshot {
         : undefined;
 
   return {
-    medicationType:
-      typeof record.medicationType === "string" ? record.medicationType : undefined,
+    drugName:
+      typeof record.drugName === "string"
+        ? record.drugName
+        : typeof record.medicationType === "string"
+          ? record.medicationType
+          : undefined,
     brand: typeof record.brand === "string" ? record.brand : undefined,
     dose:
       typeof normalizedDose === "number" && Number.isFinite(normalizedDose)
@@ -715,7 +684,7 @@ function toMedicationEntrySnapshot(entry: Entry): MedicationEntrySnapshot {
 }
 
 function countTypeReferences(entries: MedicationEntrySnapshot[], typeName: string): number {
-  return entries.filter((entry) => entry.medicationType === typeName).length;
+  return entries.filter((entry) => entry.drugName === typeName).length;
 }
 
 function countBrandReferences(entries: MedicationEntrySnapshot[], brandName: string): number {
@@ -726,7 +695,7 @@ function countDosageReferences(
   entries: MedicationEntrySnapshot[],
   brandName: string,
   dose: number,
-  unit: MedicationDoseUnit,
+  unit: string,
 ): number {
   return entries.filter(
     (entry) =>
@@ -747,8 +716,4 @@ function buildDeleteDescription(pendingDelete: PendingDelete): string {
       : "";
 
   return `This removes the catalog item only. Existing logged entries are kept because entries store resolved values instead of catalog IDs.${warning}`;
-}
-
-function isDoseUnit(value: string): value is MedicationDoseUnit {
-  return DOSE_UNITS.includes(value as MedicationDoseUnit);
 }

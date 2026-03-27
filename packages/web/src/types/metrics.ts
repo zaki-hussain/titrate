@@ -1,17 +1,6 @@
 export type OccurredAtPrecision = "exact" | "approximate" | "estimated";
 
-export type MedicationDoseUnit =
-  | "mg"
-  | "mcg"
-  | "g"
-  | "mL"
-  | "IU"
-  | "units"
-  | "tablets"
-  | "capsules"
-  | "puffs"
-  | "drops"
-  | "patches";
+export type MedicationDoseUnit = string;
 
 export type MedicationRoute =
   | "oral"
@@ -28,12 +17,14 @@ export type BloodPressurePosition = "sitting" | "standing" | "lying";
 export type WeightUnit = "kg" | "lbs";
 
 export interface MedicationData {
-  medicationType: string;
+  drugName: string;
   brand: string;
   dose: number;
   doseUnit: MedicationDoseUnit;
   route?: MedicationRoute;
   notes?: string;
+  // Backward-compatibility for historical entries written before the rename to "drugName".
+  medicationType?: string;
 }
 
 export interface BloodPressureData {
@@ -123,6 +114,7 @@ export interface MedicationCatalogBrand {
   id: string;
   typeId: string;
   name: string;
+  doseUnit?: MedicationDoseUnit;
   defaultRoute?: MedicationRoute;
   sortOrder: number;
   createdAt: number;

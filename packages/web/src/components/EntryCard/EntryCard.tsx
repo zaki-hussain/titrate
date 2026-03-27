@@ -36,13 +36,13 @@ function describeEntry(entry: Entry): {
     const brand = asString(data.brand) ?? "Medication";
     const dose = asNumber(data.dose);
     const doseUnit = asString(data.doseUnit);
-    const medicationType = asString(data.medicationType) ?? "Medication";
+    const drugName = asString(data.drugName) ?? asString(data.medicationType) ?? "Medication";
     const doseLabel =
       typeof dose === "number" && doseUnit ? `${dose} ${doseUnit}` : "Dose not set";
     return {
       Icon: Pill,
       primary: brand,
-      secondary: `${doseLabel} · ${medicationType}`,
+      secondary: `${doseLabel} · ${drugName}`,
     };
   }
 
