@@ -45,18 +45,30 @@ These features ship first. The app is usable day-one for manual health logging.
 | **Data export** | Export all data as JSON. This is the backup/portability mechanism until sync exists. |
 | **Settings** | Unit preferences (metric/imperial), accent colour selection, data export trigger. |
 
+### Phase 1b — ADHD Focus Features
+
+Built immediately after Phase 1 MVP. These features transform Titrate from a generic health tracker into a specialised ADHD medication and cognition tracker.
+
+| Feature | Detail |
+|---|---|
+| **Personal profile** | Date of birth, sex (male/female/other), height (cm or ft/in). Stored in settings. These values may be entered manually initially but the data model must support automated updates (e.g., height from a smart scale API in the future). Each profile field is recorded with a `recordedAt` timestamp and an optional `source` (manual, api, device) so that when automated integrations are added later, the system can distinguish manual from automated entries and handle multiple readings over time. |
+| **Pharmacokinetic modelling** | Predict plasma concentration curves for ADHD medications using a multi-phase one-compartment PK model. Ships with a pre-built library of common ADHD medications (methylphenidate and amphetamine formulations) with researched absorption/elimination parameters. Users can add custom drugs. The PK curve is computed client-side and displayed as a timeline chart overlaid with dose events. See [PHARMACOKINETICS.md](PHARMACOKINETICS.md) for the full drug library and formulae. |
+| **Drug library** | Pre-populated medication catalog with pharmacokinetic parameters for: Ritalin (IR), Ritalin LA, Concerta, Delmosart, Equasym XL, Medikinet XL (methylphenidate); Elvanse/Vyvanse, Dexamfetamine, Adderall, Adderall XR (amphetamines); Strattera (atomoxetine); Intuniv, Tenex (guanfacine); Qelbree (viloxazine). Each drug entry includes absorption phases, elimination half-life, food effects, and available doses. Users can add custom drugs with their own parameters. |
+| **Cognitive testing** | Four in-app cognitive tests: N-Back (working memory), Trail Making (attention/executive function), Digit Span (short-term memory), Reaction Time (processing speed). Tests are taken directly in the app — the user performs the test on-screen and results are auto-logged. See [COGNITIVE_TESTING.md](COGNITIVE_TESTING.md) for protocols, scoring, and implementation specs. |
+| **Meal logging** | Log meals with optional nutritional information matching standard food labelling: calories (kcal), fat (g), of which saturates (g), carbohydrates (g), of which sugars (g), fibre (g), protein (g), salt (g). **All macro fields are optional at every level** — the user may log just a meal name, or a meal name with only calories, or with full macros. No assumption of completeness is ever made: some meals won't be logged at all, and some logged meals will have incomplete macros. Supports user-defined meal templates (saved food items with pre-filled macros) for frequently eaten foods. |
+| **Generic notes** | Free-text timestamped notes not tied to any specific metric. Useful for flagging contextual information: illness, travel, stressful events, sleep changes, or anything that might explain anomalies in the data. Notes are visible on the timeline and can be seen when reviewing data for a given day. This enables manual data cleaning in the future (e.g., exclude days flagged with "ill" from trend analysis). |
+
 ### Phase 2 — Enrichment
 
-Added once Phase 1 is stable and in daily use.
+Added once Phase 1 and 1b are stable and in daily use.
 
 | Feature | Detail |
 |---|---|
 | **Custom metric types** | User-defined metrics via a form builder: name, category, and a list of fields (number, text, enum, time, boolean). Entries for custom types use the same storage and display pipeline. |
-| **Richer visualisations** | Calendar heatmaps (medication adherence), overlay charts (BP vs weight), statistical summaries (averages, min/max, std dev). |
+| **Richer visualisations** | Calendar heatmaps (medication adherence), overlay charts (BP vs weight vs cognitive scores), statistical summaries (averages, min/max, std dev). PK concentration curves overlaid with cognitive test results for medication-cognition correlation. |
 | **Timestamp uncertainty** | Allow the user to mark an entry's time as "approximate" or "estimated." Stored as `occurredAtPrecision` on the entry. Analysis views can flag or de-weight imprecise points to avoid false correlations. |
 | **CSV export** | Per-metric-type CSV export for spreadsheet analysis. |
 | **Medication reminders** | Optional push notifications via the Notifications API for scheduled medications. |
-| **Notes** | Free-text note field on any entry. Separate "journal" entries with timestamp and text. |
 | **Data import** | Import from a previously exported JSON file, with duplicate detection. |
 
 ### Phase 3 — Sync & Connected Devices
@@ -90,9 +102,9 @@ Medication logging uses a three-level hierarchy: **drug name → brand → dosag
 ### Hierarchy
 
 ```
-Drug Name (e.g., "Lisinopril", "Atorvastatin", "Sertraline")
-  └── Brand (e.g., "Lisinopril", "Ramipril")
-        └── Dosage (e.g., "10 mg", "20 mg")
+Drug Name (e.g., "Methylphenidate", "Lisdexamfetamine", "Atomoxetine")
+  └── Brand (e.g., "Concerta", "Medikinet XL", "Ritalin")
+        └── Dosage (e.g., "18 mg", "36 mg", "54 mg")
 ```
 
 ### How it works
@@ -103,13 +115,25 @@ Drug Name (e.g., "Lisinopril", "Atorvastatin", "Sertraline")
 4. **Autofill**: On opening the medication form, the last-used drug name+brand+dosage combination is pre-selected. For daily medications that don't change, logging is just: open form → confirm → save.
 5. **Adding new options**: Each dropdown has an "+ Add new" option at the bottom. Tapping it opens an inline field to type a new value and save it to the catalog. New drug names, brands, and dosages can also be managed in a dedicated "Manage Medications" section of Settings.
 
+### Pre-built drug library
+
+The app ships with a pre-populated catalog of ADHD medications with full pharmacokinetic parameters. Library drugs have `isCustom: false` and cannot be deleted (only hidden). Users can add custom drugs with `isCustom: true`. The library includes all common methylphenidate formulations (Ritalin, Ritalin LA, Concerta, Delmosart, Equasym XL, Medikinet XL), amphetamine formulations (Elvanse/Vyvanse, Dexamfetamine, Adderall, Adderall XR), and non-stimulants (Strattera, Intuniv, Tenex, Qelbree). See [PHARMACOKINETICS.md](PHARMACOKINETICS.md) for the complete library.
+
 ### Why drug name and brand metadata matter
 
-Drug name and brand-level profile metadata (for example route today, and mechanism/release metadata in future) make medication trend and correlation analysis more meaningful while keeping the day-to-day logging flow fast.
+Drug name and brand-level profile metadata (molecule, release mechanism, pharmacokinetic parameters) enable:
+- Predicted plasma concentration curves after dosing
+- Correlation of cognitive test results with estimated drug levels
+- Understanding of food effects on absorption
+- Multi-dose stacking visualisation
 
 ### Data stored per medication entry
 
-When a medication entry is logged, the entry's `data` field stores the resolved values (`drugName`, `brand`, `dose`, `doseUnit`) as flat strings/numbers — not foreign keys to the catalog. This means the entry remains self-describing even if the catalog changes later (e.g., you rename a drug name). The catalog is an input aid, not a normalisation requirement.
+When a medication entry is logged, the entry's `data` field stores the resolved values (`drugName`, `brand`, `dose`, `doseUnit`) as flat strings/numbers — not foreign keys to the catalog. Additionally, the `drugId` (reference to the drug library entry) is stored so the PK model can compute concentration curves. The entry remains self-describing even if the catalog changes later (the resolved text values are preserved), while the `drugId` enables PK computation. If the drug library entry is modified, the PK curve for historical doses updates accordingly — this is intentional, as PK parameter corrections should retroactively improve curve accuracy.
+
+### "Taken with food" flag
+
+Each medication dose entry includes an optional `withFood` boolean. When true, the PK model applies the drug's food effect parameters (absorption lag shift and rate multiplier). This is particularly important for medications like Medikinet XL (must be taken with food) and guanfacine (high-fat meals significantly increase exposure).
 
 ---
 
@@ -180,18 +204,71 @@ These are the built-in metric types that ship with Phase 1. The data model treat
 | `unit` | enum (kg, lbs) | yes | Pulled from user settings |
 | `notes` | string | no | |
 
-### Sleep (Phase 3)
+### Height
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
-| `startTime` | datetime | yes | |
-| `endTime` | datetime | yes | |
-| `durationMinutes` | number | computed | |
-| `quality` | number (1-5) | no | Manual rating |
-| `source` | enum (manual, wearable) | yes | |
-| `deepSleepMinutes` | number | no | From wearable |
-| `remSleepMinutes` | number | no | From wearable |
+| `value` | number | yes | |
+| `unit` | enum (cm, ft_in) | yes | From user settings |
+| `source` | enum (manual, api, device) | yes | Defaults to "manual"; future integrations may set "api" or "device" |
 | `notes` | string | no | |
+
+### Cognitive Test
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `testType` | enum (n_back, trail_making, digit_span, reaction_time) | yes | Discriminator for the specific test |
+| `...testSpecificFields` | varies | yes | See [COGNITIVE_TESTING.md](COGNITIVE_TESTING.md) for full per-test field definitions |
+| `interrupted` | boolean | yes | True if the user switched tabs during the test |
+| `durationMs` | number | yes | Total test duration in milliseconds |
+
+### Meal
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `name` | string | yes | Description of the meal (e.g., "Lunch — chicken wrap") |
+| `templateId` | string | no | Reference to a saved meal template, if used |
+| `calories` | number | no | kcal |
+| `fat` | number | no | grams |
+| `saturates` | number | no | grams — "of which saturates" |
+| `carbohydrates` | number | no | grams |
+| `sugars` | number | no | grams — "of which sugars" |
+| `fibre` | number | no | grams |
+| `protein` | number | no | grams |
+| `salt` | number | no | grams |
+| `notes` | string | no | |
+
+**Important:** All nutritional fields are optional. A meal entry with just a name and no macros is valid. The app must never assume completeness of nutritional tracking — no "daily total" calculations should imply the user logged all meals. If showing a daily summary, clearly label it "logged total" not "daily total."
+
+### Meal Template (not an entry type)
+
+Stored separately in the database. Allows users to save frequently eaten foods with pre-filled nutritional data for fast logging.
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `id` | string | yes | UUID |
+| `name` | string | yes | e.g., "Protein bar — Grenade Oreo" |
+| `calories` | number | no | kcal |
+| `fat` | number | no | grams |
+| `saturates` | number | no | grams |
+| `carbohydrates` | number | no | grams |
+| `sugars` | number | no | grams |
+| `fibre` | number | no | grams |
+| `protein` | number | no | grams |
+| `salt` | number | no | grams |
+| `createdAt` | number | yes | Unix ms |
+| `updatedAt` | number | yes | Unix ms |
+
+### Note
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `text` | string | yes | Free-form text |
+| `tags` | string[] | no | Optional tags for categorisation (e.g., "illness", "travel", "stress") |
+
+### Sleep (Phase 3 — deferred)
+
+Sleep data structure is deferred. The shape of sleep data depends on which wearable/API provides it, and designing a structure now would likely require rewriting when the integration source is known. Sleep tracking will be specified when the source is identified.
 
 ### Heart Rate (Phase 3)
 
@@ -217,6 +294,17 @@ These are the built-in metric types that ship with Phase 1. The data model treat
 9. As a user, I export my data as JSON and save it to my computer as a backup.
 10. As a user, I change the accent colour in settings and the entire UI updates immediately.
 11. As a user, I install the app to my Android home screen and it opens full-screen without a browser chrome.
+
+## User Stories (Phase 1b)
+
+12. As a user, I log my morning dose of Concerta 36 mg and see a predicted plasma concentration curve showing how the drug level will rise and fall over the next 12 hours.
+13. As a user, I take a 2-minute Reaction Time test on my phone at 10 AM and the result is automatically saved with a timestamp — I can see my median RT and variability.
+14. As a user, I compare my N-Back d-prime scores over the past month and see that my working memory is better on days when my medication is at peak concentration.
+15. As a user, I log "Lunch — chicken salad" with just the calorie count (I don't know the macros), and that's fine — the app doesn't complain about missing fields.
+16. As a user, I add a note saying "Coming down with a cold" so I can later exclude today's cognitive test results from my trend analysis.
+17. As a user, I set up my profile with date of birth and sex so this information is available for future analysis features.
+18. As a user, I create a meal template for my usual breakfast so I can log it with one tap each morning.
+19. As a user, I flag that I took my Medikinet XL with breakfast (food flag) and the PK curve adjusts to show the food-effect absorption profile.
 
 ---
 

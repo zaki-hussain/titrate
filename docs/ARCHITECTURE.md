@@ -216,6 +216,8 @@ titrate/
 │   │   │   │   ├── Chart/
 │   │   │   │   ├── ConfirmModal/
 │   │   │   │   └── Layout/
+│   │   │   ├── data/             # Static data (drug library)
+│   │   │   │   └── drug-library.ts  # Pre-built ADHD drug PK parameters
 │   │   │   ├── features/        # Feature-sliced modules
 │   │   │   │   ├── medications/
 │   │   │   │   │   ├── MedicationForm.tsx
@@ -223,6 +225,28 @@ titrate/
 │   │   │   │   │   ├── MedicationList.tsx
 │   │   │   │   │   ├── MedicationCatalog.tsx   # Manage types/brands/dosages
 │   │   │   │   │   └── medicationHelpers.ts
+│   │   │   │   ├── pharmacokinetics/
+│   │   │   │   │   ├── PkCurveChart.tsx         # Concentration timeline chart
+│   │   │   │   │   ├── PkCurveChart.module.css
+│   │   │   │   │   └── pkEngine.ts              # Bateman equation, multi-dose stacking
+│   │   │   │   ├── cognitive-tests/
+│   │   │   │   │   ├── CognitiveTestPage.tsx    # Test selection & history
+│   │   │   │   │   ├── NBackTest.tsx            # N-Back implementation
+│   │   │   │   │   ├── TrailMakingTest.tsx      # Trail Making (canvas-based)
+│   │   │   │   │   ├── DigitSpanTest.tsx        # Digit Span implementation
+│   │   │   │   │   ├── ReactionTimeTest.tsx     # Reaction Time implementation
+│   │   │   │   │   ├── testUtils.ts             # Shared timing, scoring, state machine
+│   │   │   │   │   └── *.module.css
+│   │   │   │   ├── meals/
+│   │   │   │   │   ├── MealForm.tsx
+│   │   │   │   │   ├── MealTemplateManager.tsx
+│   │   │   │   │   └── *.module.css
+│   │   │   │   ├── notes/
+│   │   │   │   │   ├── NoteForm.tsx
+│   │   │   │   │   └── *.module.css
+│   │   │   │   ├── profile/
+│   │   │   │   │   ├── ProfilePage.tsx
+│   │   │   │   │   └── *.module.css
 │   │   │   │   ├── blood-pressure/
 │   │   │   │   ├── weight/
 │   │   │   │   └── settings/
@@ -303,6 +327,10 @@ type MetricEntry =
   | { type: "medication";      data: MedicationData }
   | { type: "blood-pressure";  data: BloodPressureData }
   | { type: "weight";          data: WeightData }
+  | { type: "height";          data: HeightData }
+  | { type: "cognitive-test";  data: CognitiveTestData }
+  | { type: "meal";            data: MealData }
+  | { type: "note";            data: NoteData }
   | { type: string;            data: Record<string, unknown> }; // custom types
 ```
 
@@ -396,6 +424,145 @@ The medication form stores the last-used combination as a setting (`lastMedicati
 2. The user taps "Save" immediately if it's the same medication as last time.
 3. If they change the type, brand and dosage dropdowns reset. If they change brand, dosage resets.
 
+### Drug Library (Pharmacokinetic Parameters)
+
+The pre-built drug library is stored as a static data array in `src/data/drug-library.ts`, not in IndexedDB. This keeps library drugs immutable and versioned with the app code. Custom user-added drugs are stored in IndexedDB.
+
+```typescript
+interface Drug {
+  id: string;                    // e.g. "concerta"
+  name: string;                  // e.g. "Concerta"
+  molecule: Molecule;            // e.g. "methylphenidate"
+  releaseType: ReleaseType;      // e.g. "xr_oros"
+  isCustom: boolean;             // false for library, true for user-added
+  tHalfHr: number;              // elimination half-life (hours)
+  phases: Phase[];               // absorption phases (fractions sum to 1.0)
+  foodEffect: {
+    tLagShiftHr: number;         // lag added when taken with food
+    kAMultiplier: number;        // k_a multiplier when taken with food
+  };
+  availableDoses: number[];      // available strengths in mg
+  notes: string;                 // provenance and citations
+}
+
+interface Phase {
+  fraction: number;              // proportion of dose (0–1)
+  tLagHr: number;               // absorption lag (hours)
+  kA: number;                    // absorption rate constant (hr⁻¹)
+}
+```
+
+See [PHARMACOKINETICS.md](PHARMACOKINETICS.md) for the complete drug library with all parameters and formulae.
+
+### New Data Types (Phase 1b)
+
+#### MedicationData (extended)
+
+The medication entry data gains additional fields for PK modelling:
+
+```typescript
+interface MedicationData {
+  drugName: string;              // resolved text (existing)
+  brand: string;                 // resolved text (existing)
+  dose: number;                  // (existing)
+  doseUnit: string;              // (existing)
+  route?: string;                // (existing)
+  drugId?: string;               // reference to Drug.id for PK computation
+  withFood?: boolean;            // applies food effect parameters
+  referencePeak?: number;        // computed max C_total over 24h (for normalisation)
+  notes?: string;
+}
+```
+
+#### HeightData
+
+```typescript
+interface HeightData {
+  value: number;
+  unit: "cm" | "ft_in";
+  source: "manual" | "api" | "device";
+  notes?: string;
+}
+```
+
+#### CognitiveTestData
+
+```typescript
+type CognitiveTestData =
+  | NBackResult
+  | TrailMakingResult
+  | DigitSpanResult
+  | ReactionTimeResult;
+```
+
+See [COGNITIVE_TESTING.md](COGNITIVE_TESTING.md) for the full discriminated union with all per-test fields.
+
+#### MealData
+
+```typescript
+interface MealData {
+  name: string;
+  templateId?: string;           // FK to MealTemplate.id
+  calories?: number;             // kcal
+  fat?: number;                  // grams
+  saturates?: number;            // grams
+  carbohydrates?: number;        // grams
+  sugars?: number;               // grams
+  fibre?: number;                // grams
+  protein?: number;              // grams
+  salt?: number;                 // grams
+  notes?: string;
+}
+```
+
+All nutritional fields are optional. No completeness assumption is ever valid.
+
+#### MealTemplate
+
+```typescript
+interface MealTemplate {
+  id: string;
+  name: string;
+  calories?: number;
+  fat?: number;
+  saturates?: number;
+  carbohydrates?: number;
+  sugars?: number;
+  fibre?: number;
+  protein?: number;
+  salt?: number;
+  createdAt: number;
+  updatedAt: number;
+}
+```
+
+#### NoteData
+
+```typescript
+interface NoteData {
+  text: string;
+  tags?: string[];               // e.g. ["illness", "travel"]
+}
+```
+
+### Personal Profile
+
+Profile data is stored in the settings table. Fields that may be updated over time (weight, height) are tracked as entries with timestamps and source metadata. Static fields (DOB, sex) are stored as settings:
+
+```typescript
+interface ProfileSettings {
+  dateOfBirth?: string;          // ISO 8601 date, e.g. "1990-05-15"
+  sex?: "male" | "female" | "other";
+  heightUnit?: "cm" | "ft_in";
+}
+```
+
+The profile is designed for future automated data input. Weight and height are logged as entries (not settings) because:
+- They change over time and each measurement is a data point
+- They may come from different sources (manual, smart scale API, etc.)
+- The `source` field on each entry distinguishes manual from automated readings
+- Multiple readings per day are valid (e.g., morning vs evening weight)
+
 ### Dexie Schema
 
 ```typescript
@@ -409,12 +576,26 @@ db.version(1).stores({
   medCatalogDosages: "id, brandId, sortOrder",
   settings: "key",
 });
+
+// Version 2 adds tables for Phase 1b features
+db.version(2).stores({
+  entries: "id, type, occurredAt, [type+occurredAt], createdAt, updatedAt",
+  metricTypes: "id, builtIn",
+  medCatalogTypes: "id, sortOrder",
+  medCatalogBrands: "id, typeId, sortOrder",
+  medCatalogDosages: "id, brandId, sortOrder",
+  customDrugs: "id, molecule, releaseType",    // user-added PK drug entries
+  mealTemplates: "id, name",                    // saved meal templates
+  settings: "key",
+});
 ```
 
-- **`entries`**: All health data points. Indexed on `[type+occurredAt]` for filtered range queries.
+- **`entries`**: All health data points (medications, BP, weight, height, cognitive tests, meals, notes). Indexed on `[type+occurredAt]` for filtered range queries.
 - **`metricTypes`**: Custom metric type definitions (Phase 2). Built-in types live in code.
 - **`medCatalogTypes`**, **`medCatalogBrands`**, **`medCatalogDosages`**: The three levels of the medication catalog hierarchy.
-- **`settings`**: Key-value store for user preferences (unit system, accent colour, last sync timestamp, last-used medication, etc.).
+- **`customDrugs`**: User-added drug entries with PK parameters. Library drugs are in code.
+- **`mealTemplates`**: Saved food items with pre-filled nutritional data.
+- **`settings`**: Key-value store for user preferences (unit system, accent colour, profile data, last sync timestamp, last-used medication, etc.).
 
 ---
 
