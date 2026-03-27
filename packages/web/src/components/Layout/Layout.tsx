@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { NavLink } from "react-router-dom";
 import {
   Activity,
+  Brain,
   Clock3,
   LayoutDashboard,
   PlusSquare,
@@ -13,6 +14,7 @@ const navItems = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard },
   { to: "/log", label: "Log", icon: PlusSquare },
   { to: "/history", label: "History", icon: Clock3 },
+  { to: "/tests", label: "Tests", icon: Brain },
   { to: "/trends", label: "Trends", icon: Activity },
   { to: "/settings", label: "Settings", icon: Settings },
 ];

@@ -76,7 +76,7 @@
   bottom: 0;
   min-height: var(--space-14);
   display: grid;
-  grid-template-columns: repeat(5, minmax(var(--space-14), 1fr));
+  grid-template-columns: repeat(6, minmax(var(--space-14), 1fr));
   border-top: 1px solid var(--color-border);
   background-color: var(--color-bg-primary);
   z-index: 20;
