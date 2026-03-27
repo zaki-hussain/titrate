@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/Button/Button";
 import { Input } from "@/components/Input/Input";
 import { Select, type SelectOption } from "@/components/Select/Select";
-import { DRUG_LIBRARY, getAllDrugs } from "@/data/drug-library";
+import { getAllDrugs } from "@/data/drug-library";
 import { db } from "@/db/database";
 import { useCustomDrugs, useSetting } from "@/db/hooks";
 import { createEntry, setSetting } from "@/db/operations";
