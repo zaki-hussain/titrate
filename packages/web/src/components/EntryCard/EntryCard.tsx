@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { HeartPulse, Pill, Scale } from "lucide-react";
+import { HeartPulse, Pill, Ruler, Scale } from "lucide-react";
 import type { Entry } from "@/types/metrics";
 import styles from "@/components/EntryCard/EntryCard.module.css";
 
@@ -69,6 +69,17 @@ function describeEntry(entry: Entry): {
       Icon: Scale,
       primary: typeof value === "number" && unit ? `${value} ${unit}` : "Weight",
       secondary: "Weight entry",
+    };
+  }
+
+  if (entry.type === "height") {
+    const value = asNumber(data.value);
+    const unit = asString(data.unit);
+    const source = asString(data.source);
+    return {
+      Icon: Ruler,
+      primary: typeof value === "number" && unit ? `${value} ${unit}` : "Height",
+      secondary: source ? `Source: ${source}` : "Height entry",
     };
   }
 

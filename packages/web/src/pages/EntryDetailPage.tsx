@@ -10,6 +10,8 @@ import { deleteEntry, updateEntry } from "@/db/operations";
 import type {
   BloodPressureArm,
   BloodPressurePosition,
+  HeightSource,
+  HeightUnit,
   MedicationDoseUnit,
   WeightUnit,
 } from "@/types/metrics";
@@ -31,6 +33,17 @@ const BP_POSITION_OPTIONS = [
 const WEIGHT_UNIT_OPTIONS = [
   { value: "kg", label: "kg" },
   { value: "lbs", label: "lbs" },
+];
+
+const HEIGHT_UNIT_OPTIONS = [
+  { value: "cm", label: "cm" },
+  { value: "ft_in", label: "ft+in" },
+];
+
+const HEIGHT_SOURCE_OPTIONS = [
+  { value: "manual", label: "Manual" },
+  { value: "api", label: "API" },
+  { value: "device", label: "Device" },
 ];
 
 interface MedicationEditState {
@@ -59,10 +72,19 @@ interface WeightEditState {
   notes: string;
 }
 
+interface HeightEditState {
+  value: string;
+  unit: HeightUnit;
+  source: HeightSource;
+  occurredAt: string;
+  notes: string;
+}
+
 type EditState =
   | { kind: "medication"; value: MedicationEditState }
   | { kind: "blood-pressure"; value: BloodPressureEditState }
-  | { kind: "weight"; value: WeightEditState };
+  | { kind: "weight"; value: WeightEditState }
+  | { kind: "height"; value: HeightEditState };
 
 export function EntryDetailPage() {
   const navigate = useNavigate();
@@ -129,6 +151,18 @@ export function EntryDetailPage() {
         value: {
           value: typeof record.value === "number" ? String(record.value) : "",
           unit: isWeightUnit(record.unit) ? record.unit : "kg",
+          occurredAt: toDateTimeLocalString(new Date(entry.occurredAt)),
+          notes: typeof record.notes === "string" ? record.notes : "",
+        },
+      });
+    } else if (entry.type === "height") {
+      const record = entry.data as Record<string, unknown>;
+      setEditState({
+        kind: "height",
+        value: {
+          value: typeof record.value === "number" ? String(record.value) : "",
+          unit: isHeightUnit(record.unit) ? record.unit : "cm",
+          source: isHeightSource(record.source) ? record.source : "manual",
           occurredAt: toDateTimeLocalString(new Date(entry.occurredAt)),
           notes: typeof record.notes === "string" ? record.notes : "",
         },
@@ -200,19 +234,36 @@ export function EntryDetailPage() {
           },
         });
       } else {
-        const value = Number.parseFloat(editState.value.value);
-        if (!Number.isFinite(value) || value <= 0) {
-          return;
-        }
+        if (editState.kind === "weight") {
+          const value = Number.parseFloat(editState.value.value);
+          if (!Number.isFinite(value) || value <= 0) {
+            return;
+          }
 
-        await updateEntry(entry.id, {
-          occurredAt: occurredAtTimestamp,
-          data: {
-            value,
-            unit: editState.value.unit,
-            notes: editState.value.notes.trim() || undefined,
-          },
-        });
+          await updateEntry(entry.id, {
+            occurredAt: occurredAtTimestamp,
+            data: {
+              value,
+              unit: editState.value.unit,
+              notes: editState.value.notes.trim() || undefined,
+            },
+          });
+        } else {
+          const value = Number.parseFloat(editState.value.value);
+          if (!Number.isFinite(value) || value <= 0) {
+            return;
+          }
+
+          await updateEntry(entry.id, {
+            occurredAt: occurredAtTimestamp,
+            data: {
+              value,
+              unit: editState.value.unit,
+              source: editState.value.source,
+              notes: editState.value.notes.trim() || undefined,
+            },
+          });
+        }
       }
 
       setIsEditing(false);
@@ -286,6 +337,12 @@ export function EntryDetailPage() {
             <WeightEditFields
               value={editState.value}
               onChange={(value) => setEditState({ kind: "weight", value })}
+            />
+          ) : null}
+          {editState?.kind === "height" ? (
+            <HeightEditFields
+              value={editState.value}
+              onChange={(value) => setEditState({ kind: "height", value })}
             />
           ) : null}
           <div className={styles.actions}>
@@ -371,6 +428,26 @@ function renderReadOnlyFields(entry: {
     return (
       <div className={styles.fields}>
         <h3 className={styles.metricHeading}>Weight</h3>
+        {rows.map(([label, value]) => (
+          <div key={label} className={styles.row}>
+            <span className={styles.rowLabel}>{label}</span>
+            <span className={styles.rowValue}>{value || "—"}</span>
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  if (entry.type === "height") {
+    const record = entry.data;
+    const rows = [
+      ["Height", `${getDisplayValue(record.value)} ${getString(record.unit) || ""}`.trim()],
+      ["Source", getString(record.source) || "—"],
+      ["Notes", getString(record.notes) || "—"],
+    ];
+    return (
+      <div className={styles.fields}>
+        <h3 className={styles.metricHeading}>Height</h3>
         {rows.map(([label, value]) => (
           <div key={label} className={styles.row}>
             <span className={styles.rowLabel}>{label}</span>
@@ -577,6 +654,64 @@ function WeightEditFields({ value, onChange }: WeightEditFieldsProps) {
   );
 }
 
+interface HeightEditFieldsProps {
+  value: HeightEditState;
+  onChange: (value: HeightEditState) => void;
+}
+
+function HeightEditFields({ value, onChange }: HeightEditFieldsProps) {
+  return (
+    <div className={styles.formFields}>
+      <Input
+        label="Height"
+        type="number"
+        value={value.value}
+        onChange={(next) => onChange({ ...value, value: next })}
+        min={0}
+        step={0.01}
+      />
+      <Select
+        label="Unit"
+        value={value.unit}
+        onChange={(next) => {
+          if (isHeightUnit(next)) {
+            onChange({ ...value, unit: next });
+          }
+        }}
+        options={HEIGHT_UNIT_OPTIONS}
+      />
+      <Select
+        label="Source"
+        value={value.source}
+        onChange={(next) => {
+          if (isHeightSource(next)) {
+            onChange({ ...value, source: next });
+          }
+        }}
+        options={HEIGHT_SOURCE_OPTIONS}
+      />
+      <Input
+        label="Time"
+        type="datetime-local"
+        value={value.occurredAt}
+        onChange={(next) => onChange({ ...value, occurredAt: next })}
+      />
+      <div className={styles.notesField}>
+        <label className={styles.notesLabel} htmlFor="edit-height-notes">
+          Notes
+        </label>
+        <textarea
+          id="edit-height-notes"
+          className={styles.notesInput}
+          value={value.notes}
+          onChange={(event) => onChange({ ...value, notes: event.target.value })}
+          rows={3}
+        />
+      </div>
+    </div>
+  );
+}
+
 function formatDateTime(timestamp: number): string {
   return new Intl.DateTimeFormat(undefined, {
     dateStyle: "medium",
@@ -635,6 +770,11 @@ function buildDeleteSummary(entry: { type: string; data: Record<string, unknown>
     const unit = getString(entry.data.unit);
     return `Weight: ${value}${unit ? ` ${unit}` : ""} · ${time}. This cannot be undone.`;
   }
+  if (entry.type === "height") {
+    const value = getDisplayValue(entry.data.value);
+    const unit = getString(entry.data.unit);
+    return `Height: ${value}${unit ? ` ${unit}` : ""} · ${time}. This cannot be undone.`;
+  }
   return `Delete this entry from ${time}? This cannot be undone.`;
 }
 
@@ -655,4 +795,12 @@ function isBloodPressurePosition(value: unknown): value is BloodPressurePosition
 
 function isWeightUnit(value: unknown): value is WeightUnit {
   return value === "kg" || value === "lbs";
+}
+
+function isHeightUnit(value: unknown): value is HeightUnit {
+  return value === "cm" || value === "ft_in";
+}
+
+function isHeightSource(value: unknown): value is HeightSource {
+  return value === "manual" || value === "api" || value === "device";
 }

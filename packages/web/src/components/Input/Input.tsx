@@ -15,6 +15,7 @@ interface InputProps {
   min?: number;
   max?: number;
   step?: number;
+  inputMode?: "text" | "numeric" | "decimal";
 }
 
 export function Input({
@@ -29,6 +30,7 @@ export function Input({
   min,
   max,
   step,
+  inputMode,
 }: InputProps) {
   const id = useId();
   const errorId = `${id}-error`;
@@ -54,6 +56,7 @@ export function Input({
         min={min}
         max={max}
         step={step}
+        inputMode={inputMode}
         aria-invalid={Boolean(error)}
         aria-describedby={error ? errorId : undefined}
       />

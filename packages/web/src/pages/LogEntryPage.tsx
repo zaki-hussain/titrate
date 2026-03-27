@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
-import { Pill, HeartPulse, Scale } from "lucide-react";
+import { Pill, HeartPulse, Scale, Ruler } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import { Card } from "@/components/Card/Card";
 import { BloodPressureForm } from "@/features/blood-pressure/BloodPressureForm";
+import { HeightForm } from "@/features/height/HeightForm";
 import { MedicationForm } from "@/features/medications/MedicationForm";
 import { WeightForm } from "@/features/weight/WeightForm";
 import styles from "@/pages/LogEntryPage.module.css";
 
-type LogMetricType = "medication" | "blood-pressure" | "weight";
+type LogMetricType = "medication" | "blood-pressure" | "weight" | "height";
 
 interface MetricOption {
   id: LogMetricType;
@@ -19,6 +20,7 @@ const METRIC_OPTIONS: MetricOption[] = [
   { id: "medication", label: "Medication", Icon: Pill },
   { id: "blood-pressure", label: "Blood Pressure", Icon: HeartPulse },
   { id: "weight", label: "Weight", Icon: Scale },
+  { id: "height", label: "Height", Icon: Ruler },
 ];
 
 export function LogEntryPage() {
@@ -73,13 +75,19 @@ export function LogEntryPage() {
         {selectedMetric === "medication" ? <MedicationForm /> : null}
         {selectedMetric === "blood-pressure" ? <BloodPressureForm /> : null}
         {selectedMetric === "weight" ? <WeightForm /> : null}
+        {selectedMetric === "height" ? <HeightForm /> : null}
       </section>
     </section>
   );
 }
 
 function parseMetricType(value: string | null): LogMetricType {
-  if (value === "blood-pressure" || value === "weight" || value === "medication") {
+  if (
+    value === "blood-pressure" ||
+    value === "weight" ||
+    value === "height" ||
+    value === "medication"
+  ) {
     return value;
   }
 
