@@ -1,6 +1,8 @@
 import Dexie, { type Table } from "dexie";
 import type {
+  Drug,
   Entry,
+  MealTemplate,
   MedicationCatalogBrand,
   MedicationCatalogDosage,
   MedicationCatalogType,
@@ -14,6 +16,8 @@ export class TitrateDatabase extends Dexie {
   medCatalogTypes!: Table<MedicationCatalogType, string>;
   medCatalogBrands!: Table<MedicationCatalogBrand, string>;
   medCatalogDosages!: Table<MedicationCatalogDosage, string>;
+  customDrugs!: Table<Drug, string>;
+  mealTemplates!: Table<MealTemplate, string>;
   settings!: Table<SettingRecord, string>;
 
   constructor() {
@@ -25,6 +29,17 @@ export class TitrateDatabase extends Dexie {
       medCatalogTypes: "id, sortOrder",
       medCatalogBrands: "id, typeId, sortOrder",
       medCatalogDosages: "id, brandId, sortOrder",
+      settings: "key",
+    });
+
+    this.version(2).stores({
+      entries: "id, type, occurredAt, [type+occurredAt], createdAt, updatedAt",
+      metricTypes: "id, builtIn",
+      medCatalogTypes: "id, sortOrder",
+      medCatalogBrands: "id, typeId, sortOrder",
+      medCatalogDosages: "id, brandId, sortOrder",
+      customDrugs: "id, molecule, releaseType",
+      mealTemplates: "id, name",
       settings: "key",
     });
   }

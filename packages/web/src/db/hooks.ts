@@ -2,12 +2,14 @@ import Dexie from "dexie";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "@/db/database";
 import type {
+  Drug,
   Entry,
+  MealTemplate,
   MedicationCatalogBrand,
   MedicationCatalogDosage,
   MedicationCatalogType,
 } from "@/types/metrics";
-import type { SettingRecord } from "@/types/settings";
+import type { ProfileSettings, SettingRecord } from "@/types/settings";
 
 export function useEntries(type?: string, from?: number, to?: number): Entry[] {
   return useLiveQuery(
@@ -81,5 +83,40 @@ export function useSetting<TValue = unknown>(
   return useLiveQuery(
     async () => (await db.settings.get(key)) as SettingRecord<TValue> | undefined,
     [key],
+  );
+}
+
+export function useMealTemplates(): MealTemplate[] {
+  return useLiveQuery(async () => db.mealTemplates.orderBy("name").toArray(), [], []);
+}
+
+export function useCustomDrugs(): Drug[] {
+  return useLiveQuery(async () => db.customDrugs.toArray(), [], []);
+}
+
+export function useProfile(): ProfileSettings {
+  return useLiveQuery(
+    async () => {
+      const [dateOfBirth, sex, heightUnit] = await Promise.all([
+        db.settings.get("dateOfBirth"),
+        db.settings.get("sex"),
+        db.settings.get("heightUnit"),
+      ]);
+
+      return {
+        dateOfBirth:
+          typeof dateOfBirth?.value === "string" ? dateOfBirth.value : undefined,
+        sex:
+          sex?.value === "male" || sex?.value === "female" || sex?.value === "other"
+            ? sex.value
+            : undefined,
+        heightUnit:
+          heightUnit?.value === "cm" || heightUnit?.value === "ft_in"
+            ? heightUnit.value
+            : undefined,
+      };
+    },
+    [],
+    {},
   );
 }
