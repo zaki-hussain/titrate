@@ -75,18 +75,18 @@
   gap: var(--space-2);
 }
 
-.medicationLink {
+.settingsLink {
   color: var(--color-accent);
   font-size: var(--font-size-base);
   text-decoration: none;
   transition: color var(--transition-fast);
 }
 
-.medicationLink:hover {
+.settingsLink:hover {
   color: var(--color-accent-hover);
 }
 
-.medicationLink:focus-visible {
+.settingsLink:focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: var(--space-1);
 }

@@ -110,8 +110,15 @@ export function SettingsFeaturePage() {
       </Card>
 
       <Card className={styles.card}>
+        <h3 className={styles.sectionTitle}>Profile</h3>
+        <Link className={styles.settingsLink} to="/settings/profile">
+          Manage profile
+        </Link>
+      </Card>
+
+      <Card className={styles.card}>
         <h3 className={styles.sectionTitle}>Medications</h3>
-        <Link className={styles.medicationLink} to="/settings/medications">
+        <Link className={styles.settingsLink} to="/settings/medications">
           Manage medications
         </Link>
       </Card>

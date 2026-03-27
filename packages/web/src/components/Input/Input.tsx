@@ -1,7 +1,7 @@
 import { type ChangeEvent, useId } from "react";
 import styles from "./Input.module.css";
 
-type InputType = "text" | "number" | "time" | "datetime-local";
+type InputType = "text" | "number" | "time" | "date" | "datetime-local";
 
 interface InputProps {
   label: string;
