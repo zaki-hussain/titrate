@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/Button/Button";
 import { Input } from "@/components/Input/Input";
@@ -42,14 +42,17 @@ export function MedicationForm() {
   const [withFood, setWithFood] = useState(false);
   const [errors, setErrors] = useState<MedicationFormErrors>({});
   const [isSaving, setIsSaving] = useState(false);
+  const hasHydratedLastMedication = useRef(false);
+  const hasUserInteracted = useRef(false);
 
   useEffect(() => {
-    if (!lastMedication || selectedDrugId) {
+    if (hasHydratedLastMedication.current || hasUserInteracted.current || !lastMedication) {
       return;
     }
 
     const linkedDrug = allDrugs.find((drug) => drug.id === lastMedication.drugId);
     if (!linkedDrug) {
+      hasHydratedLastMedication.current = true;
       return;
     }
 
@@ -57,7 +60,8 @@ export function MedicationForm() {
     setSelectedDrugId(lastMedication.drugId);
     setDose(String(lastMedication.dose));
     setWithFood(lastMedication.withFood);
-  }, [allDrugs, lastMedication, selectedDrugId]);
+    hasHydratedLastMedication.current = true;
+  }, [allDrugs, lastMedication]);
 
   const drugOptions = useMemo<SelectOption[]>(() => {
     if (!selectedMolecule) {
@@ -108,6 +112,7 @@ export function MedicationForm() {
   }, [selectedDrug]);
 
   const handleMoleculeChange = (value: string) => {
+    hasUserInteracted.current = true;
     setSelectedMolecule(value as Molecule);
     setSelectedDrugId("");
     setDose("");
@@ -115,6 +120,7 @@ export function MedicationForm() {
   };
 
   const handleDrugChange = (value: string) => {
+    hasUserInteracted.current = true;
     setSelectedDrugId(value);
     setDose("");
     setErrors((current) => ({ ...current, drugId: undefined, dose: undefined }));
