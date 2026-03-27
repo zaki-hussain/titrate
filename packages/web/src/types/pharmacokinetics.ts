@@ -1,6 +1,10 @@
-export type ReleaseType = "ir" | "xr_custom";
+export type ReleaseType = "ir" | "xr_custom" | "xr_biphasic" | "xr_oros";
 
-export type Molecule = "atomoxetine" | "guanfacine" | "viloxazine";
+export type Molecule =
+  | "atomoxetine"
+  | "guanfacine"
+  | "viloxazine"
+  | "methylphenidate";
 
 export interface AbsorptionPhase {
   /** Fraction of total dose absorbed in this phase (0–1). Phases should sum to 1. */
