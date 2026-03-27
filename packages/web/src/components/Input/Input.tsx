@@ -38,13 +38,13 @@ export function Input({
   };
 
   return (
-    <div className={styles.container}>
+    <div className={styles.field}>
       <label className={styles.label} htmlFor={id}>
         {label}
       </label>
       <input
         id={id}
-        className={`${styles.input} ${error ? styles.errorState : ""}`}
+        className={`${styles.input} ${error ? styles.inputError : ""}`}
         value={value}
         onChange={handleChange}
         type={type}
@@ -58,7 +58,7 @@ export function Input({
         aria-describedby={error ? errorId : undefined}
       />
       {error ? (
-        <p id={errorId} className={styles.errorText} role="alert">
+        <p id={errorId} className={styles.error} role="alert">
           {error}
         </p>
       ) : null}

@@ -350,7 +350,7 @@ Built-in types (medication, blood pressure, weight) are defined in code as `Metr
 
 ### Medication Catalog
 
-Medications use a three-level hierarchy: **type → brand → dosage**. This is stored as a separate set of catalog tables, independent of the entries table.
+Medications use a three-level hierarchy: **drug name → brand → dosage**. This is stored as a separate set of catalog tables, independent of the entries table.
 
 ```typescript
 interface MedicationCatalogType {
@@ -364,7 +364,8 @@ interface MedicationCatalogBrand {
   id: string;
   typeId: string;        // FK → MedicationCatalogType.id
   name: string;          // e.g., "Lisinopril", "Ramipril"
-  defaultRoute?: string; // e.g., "oral" — pre-fills the route field
+  defaultRoute?: string; // e.g., "oral" — profile-level metadata, not selected on each log
+  doseUnit?: string;     // canonical unit for the brand (e.g., "mg"), reused by dosage options
   sortOrder: number;
   createdAt: number;
 }
@@ -381,7 +382,7 @@ interface MedicationCatalogDosage {
 
 #### Why a catalog separate from entries
 
-The catalog is an **input aid** — it populates dropdowns and enables fast selection. When a medication entry is saved, the entry's `data` stores the resolved values as flat strings/numbers (`medicationType: "ACE Inhibitor"`, `brand: "Lisinopril"`, `dose: 10`, `doseUnit: "mg"`), **not** foreign keys to the catalog. This means:
+The catalog is an **input aid** — it populates dropdowns and enables fast selection. When a medication entry is saved, the entry's `data` stores the resolved values as flat strings/numbers (`drugName: "ACE Inhibitor"`, `brand: "Lisinopril"`, `dose: 10`, `doseUnit: "mg"`), **not** foreign keys to the catalog. This means:
 
 - Entries are self-describing — they remain readable even if the catalog is modified, items are renamed, or the catalog is wiped.
 - The catalog can evolve without affecting historical data.

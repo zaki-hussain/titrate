@@ -408,13 +408,12 @@ A full-screen page for creating a new entry.
 │  (selecting Medication reveals:)   │
 │  ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─  │
 │                                    │
-│  Type:  [ACE Inhibitor       ▼]   │
-│         (+ Add new type)           │
+│  Drug name: [Lisinopril      ▼]   │
+│            (+ Add new drug)        │
 │  Brand: [Lisinopril          ▼]   │
 │         (+ Add new brand)          │
 │  Dose:  [10 mg               ▼]   │
 │         (+ Add new dosage)         │
-│  Route: [oral                ▼]   │
 │  Time:  [Now · 9:15 AM    ✏ ]   │
 │  Notes: [                     ]   │
 │                                    │
@@ -423,8 +422,10 @@ A full-screen page for creating a new entry.
 └────────────────────────────────────┘
 ```
 
-- **Cascading dropdowns**: Selecting a medication type filters the brand dropdown to brands under that type. Selecting a brand filters the dosage dropdown. Each dropdown has "+ Add new" at the bottom for inline creation.
-- **Autofill**: On opening, the form pre-selects the last-used type+brand+dose combination. For daily medications that don't change, the user just confirms and saves.
+- **Cascading dropdowns**: Selecting a drug name filters the brand dropdown to brands under that drug. Selecting a brand filters the dosage dropdown. Each dropdown has "+ Add new" at the bottom for inline creation.
+- **Units are catalog-driven**: Dosage units are not hardcoded. Units come from existing brand dosages and can be added when creating a new dosage.
+- **Autofill**: On opening, the form pre-selects the last-used drug+brand+dose combination. For daily medications that don't change, the user just confirms and saves.
+- **Route ownership**: Route is treated as part of the medication profile (brand-level metadata), not something selected every time in the logging form.
 - **Time field**: Displays "Now" with the current time. Tapping the edit icon opens a time picker to set a past time (for entries logged after the fact). The label updates to show the manually set time instead of "Now."
 - Save button: full-width primary button at the bottom.
 - After save: brief success indicator (subtle toast or checkmark animation), then return to dashboard.
@@ -479,10 +480,9 @@ Opened by tapping any entry in the History or Dashboard. Shows full details in r
 │  💊 Medication                     │
 │  ─────────────────────────────     │
 │                                    │
-│  Type       ACE Inhibitor          │
+│  Drug name  Lisinopril             │
 │  Brand      Lisinopril             │
 │  Dose       10 mg                  │
-│  Route      Oral                   │
 │  Time       8:00 AM                │
 │  Logged     9:15 AM                │
 │  Notes      —                      │
@@ -588,7 +588,7 @@ A dedicated page for managing the medication catalog hierarchy. Can also be reac
 │ ← Manage Medications               │
 ├────────────────────────────────────┤
 │                                    │
-│  ACE Inhibitor                     │
+│  Lisinopril                        │
 │  ├── Lisinopril                    │
 │  │   ├── 5 mg                      │
 │  │   ├── 10 mg                     │
@@ -602,7 +602,7 @@ A dedicated page for managing the medication catalog hierarchy. Can also be reac
 │      ├── 10 mg                     │
 │      └── 20 mg                     │
 │                                    │
-│  [ + Add Medication Type ]         │
+│  [ + Add Drug Name ]               │
 │                                    │
 └────────────────────────────────────┘
 ```
