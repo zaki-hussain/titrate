@@ -1,0 +1,204 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-height: calc(var(--space-16) * 4);
+}
+
+.setup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.modeRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.modeButton {
+  flex: 1 1 auto;
+  min-width: calc(var(--size-touch-target) * 3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-bg-tertiary);
+  color: var(--color-text-primary);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
+  transition: border-color var(--transition-normal), background-color var(--transition-normal);
+}
+
+.modeButton:hover {
+  border-color: var(--color-border-focus);
+}
+
+.modeButton:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-border-focus);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.modeButtonActive {
+  border-color: var(--color-accent);
+  background-color: var(--color-accent-muted);
+}
+
+.hint {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
+}
+
+.arena {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: calc(var(--space-16) * 3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-bg-tertiary);
+  touch-action: manipulation;
+}
+
+.arenaChoice {
+  cursor: pointer;
+}
+
+.arenaHalf {
+  position: absolute;
+  inset-block: 0;
+  width: 50%;
+  border: none;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.arenaHalf:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-border-focus);
+  outline-offset: calc(var(--focus-ring-offset) * -1);
+}
+
+.arenaHalfLeft {
+  inset-inline-start: 0;
+}
+
+.arenaHalfRight {
+  inset-inline-end: 0;
+}
+
+.halfLabel {
+  position: absolute;
+  inset-block-end: var(--space-4);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-tight);
+  pointer-events: none;
+  user-select: none;
+}
+
+.halfLabelLeft {
+  inset-inline-start: var(--space-4);
+}
+
+.halfLabelRight {
+  inset-inline-end: var(--space-4);
+}
+
+.fixation {
+  color: var(--color-text-primary);
+  font-size: var(--font-size-2xl);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-tight);
+  user-select: none;
+  pointer-events: none;
+}
+
+.stimulusWrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.circle {
+  width: calc(var(--space-4) * 5);
+  height: calc(var(--space-4) * 5);
+  border-radius: var(--radius-full);
+  background-color: var(--color-success);
+  box-shadow: var(--shadow-md);
+}
+
+.arrow {
+  color: var(--color-text-primary);
+  font-size: calc(var(--font-size-2xl) * 2);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-tight);
+  user-select: none;
+}
+
+.progress {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-normal);
+  text-align: center;
+}
+
+.results {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.resultsTitle {
+  color: var(--color-text-primary);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-tight);
+}
+
+.statGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(calc(var(--space-16) * 2), 1fr));
+  gap: var(--space-2) var(--space-4);
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.statLabel {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-normal);
+}
+
+.statValue {
+  color: var(--color-text-primary);
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-tight);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.pausedBanner {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background-color: var(--color-warning-muted);
+  color: var(--color-warning);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
+  text-align: center;
+}

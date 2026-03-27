@@ -1,14 +1,19 @@
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/Button/Button";
 import { Card } from "@/components/Card/Card";
 import {
   CountdownOverlay,
+  saveCognitiveTestResult,
   TestState,
   useHighResTimer,
   useTestStateMachine,
   useVisibilityGuard,
 } from "@/features/cognitive-tests/testUtils";
+import {
+  ReactionTimeTest,
+  type ReactionTimeResultPayload,
+} from "@/features/cognitive-tests/ReactionTimeTest";
 import styles from "@/features/cognitive-tests/CognitiveTestRunnerPage.module.css";
 
 const SUPPORTED_TEST_TYPES = [
@@ -45,6 +50,20 @@ export function CognitiveTestRunnerPage() {
   const hasNextInQueue =
     currentQueueIndex >= 0 && currentQueueIndex < queue.length - 1;
   const nextInQueue = hasNextInQueue ? queue[currentQueueIndex + 1] : undefined;
+
+  const { transitionToCompleted } = stateMachine;
+
+  const onReactionTimeComplete = useCallback(
+    async (payload: ReactionTimeResultPayload) => {
+      await saveCognitiveTestResult({
+        ...payload,
+        durationMs: timer.elapsedMs(),
+        interrupted: visibilityGuard.interrupted,
+      });
+      transitionToCompleted();
+    },
+    [timer, transitionToCompleted, visibilityGuard.interrupted],
+  );
 
   if (!testType) {
     return (
@@ -131,16 +150,25 @@ export function CognitiveTestRunnerPage() {
       ) : null}
 
       {stateMachine.state === TestState.RUNNING ? (
-        <Card className={styles.infoCard}>
-          <h3 className={styles.sectionTitle}>Placeholder runner</h3>
-          <p className={styles.description}>
-            {TEST_TITLES[testType]} implementation lands in the following task.
-          </p>
-          <p className={styles.description}>
-            Elapsed: {(timer.elapsedMs() / 1000).toFixed(1)}s
-          </p>
-          <Button onClick={onDemoComplete}>Mark complete</Button>
-        </Card>
+        testType === "reaction_time" ? (
+          <Card className={styles.infoCard}>
+            <ReactionTimeTest
+              paused={visibilityGuard.paused}
+              onComplete={onReactionTimeComplete}
+            />
+          </Card>
+        ) : (
+          <Card className={styles.infoCard}>
+            <h3 className={styles.sectionTitle}>Placeholder runner</h3>
+            <p className={styles.description}>
+              {TEST_TITLES[testType]} implementation lands in the following task.
+            </p>
+            <p className={styles.description}>
+              Elapsed: {(timer.elapsedMs() / 1000).toFixed(1)}s
+            </p>
+            <Button onClick={onDemoComplete}>Mark complete</Button>
+          </Card>
+        )
       ) : null}
 
       {stateMachine.state === TestState.COMPLETED ? (
