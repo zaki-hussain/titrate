@@ -18,6 +18,10 @@ import {
   ReactionTimeTest,
   type ReactionTimeResultPayload,
 } from "@/features/cognitive-tests/ReactionTimeTest";
+import {
+  TrailMakingTest,
+  type TrailMakingResultPayload,
+} from "@/features/cognitive-tests/TrailMakingTest";
 import styles from "@/features/cognitive-tests/CognitiveTestRunnerPage.module.css";
 
 const SUPPORTED_TEST_TYPES = [
@@ -79,6 +83,20 @@ export function CognitiveTestRunnerPage() {
       transitionToCompleted();
     },
     [timer, transitionToCompleted, visibilityGuard.interrupted],
+  );
+
+  const onTrailMakingComplete = useCallback(
+    async (payload: TrailMakingResultPayload) => {
+      for (const partResult of payload.parts) {
+        await saveCognitiveTestResult({
+          ...partResult,
+          durationMs: partResult.completionTimeMs,
+          interrupted: visibilityGuard.interrupted,
+        });
+      }
+      transitionToCompleted();
+    },
+    [transitionToCompleted, visibilityGuard.interrupted],
   );
 
   if (!testType) {
@@ -176,6 +194,13 @@ export function CognitiveTestRunnerPage() {
         ) : testType === "n_back" ? (
           <Card className={styles.infoCard}>
             <NBackTest paused={visibilityGuard.paused} onComplete={onNBackComplete} />
+          </Card>
+        ) : testType === "trail_making" ? (
+          <Card className={styles.infoCard}>
+            <TrailMakingTest
+              paused={visibilityGuard.paused}
+              onComplete={onTrailMakingComplete}
+            />
           </Card>
         ) : (
           <Card className={styles.infoCard}>
