@@ -318,8 +318,8 @@ function renderReadOnlyFields(entry: {
   if (entry.type === "medication") {
     const record = entry.data;
     const rows = [
-      ["Drug name", getMedicationDrugName(record)],
-      ["Brand", getString(record.brand)],
+      ["Molecule", getMedicationDrugName(record)],
+      ["Formulation", getString(record.brand)],
       [
         "Dose",
         `${getDisplayValue(record.dose)} ${getString(record.doseUnit) || ""}`.trim(),
@@ -393,12 +393,12 @@ function MedicationEditFields({ value, onChange }: MedicationEditFieldsProps) {
   return (
     <div className={styles.formFields}>
       <Input
-        label="Drug name"
+        label="Molecule"
         value={value.drugName}
         onChange={(next) => onChange({ ...value, drugName: next })}
       />
       <Input
-        label="Brand"
+        label="Formulation"
         value={value.brand}
         onChange={(next) => onChange({ ...value, brand: next })}
       />

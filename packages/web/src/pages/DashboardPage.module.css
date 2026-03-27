@@ -81,6 +81,12 @@
   border-color: var(--color-accent);
 }
 
+.pkCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
 .section {
   display: flex;
   flex-direction: column;

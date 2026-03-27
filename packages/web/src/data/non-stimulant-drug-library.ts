@@ -47,6 +47,6 @@ export const NON_STIMULANT_DRUG_LIBRARY: Drug[] = [
     phases: [{ fraction: 1.0, tLagHr: 0.0, kA: 0.6 }],
     foodEffect: { tLagShiftHr: 2.0, kAMultiplier: 0.91 },
     availableDoses: [100, 150, 200],
-    notes: "Viloxazine XR profile with minimal food impact.",
+    notes: "Viloxazine XR capsules in 100/150/200 mg strengths; higher adult totals combine capsules.",
   },
 ];

@@ -46,7 +46,7 @@ export const AMPHETAMINE_DRUG_LIBRARY: Drug[] = [
     tHalfHr: 10.0,
     phases: [{ fraction: 1.0, tLagHr: 0.25, kA: 1.3 }],
     foodEffect: { tLagShiftHr: 1.0, kAMultiplier: 0.85 },
-    availableDoses: [5, 7.5, 10, 12.5, 15, 20, 25, 30],
+    availableDoses: [5, 7.5, 10, 12.5, 15, 20, 30],
     notes: "IR mixed amphetamine salts.",
   },
   {
