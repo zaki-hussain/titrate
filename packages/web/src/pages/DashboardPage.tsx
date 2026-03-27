@@ -2,19 +2,31 @@ import { Link } from "react-router-dom";
 import { HeartPulse, Pill, Plus, Scale, type LucideIcon } from "lucide-react";
 import { EntryCard } from "@/components/EntryCard/EntryCard";
 import { Card } from "@/components/Card/Card";
-import { useEntries } from "@/db/hooks";
-import type { Entry } from "@/types/metrics";
+import { useCustomDrugs, useEntries } from "@/db/hooks";
+import { DRUG_LIBRARY } from "@/data/drug-library";
+import {
+  PkCurveChart,
+  type PkDoseMarker,
+} from "@/features/pharmacokinetics/PkCurveChart";
+import type { Drug, Entry } from "@/types/metrics";
 import styles from "@/pages/DashboardPage.module.css";
 
 const MAX_RECENT_ENTRIES = 10;
 
 export function DashboardPage() {
   const entries = useEntries();
+  const customDrugs = useCustomDrugs();
+  const availableDrugs = [...DRUG_LIBRARY, ...customDrugs];
   const todayEntries = entries.filter((entry) => isToday(entry.occurredAt));
   const recentEntries = todayEntries.slice(0, MAX_RECENT_ENTRIES);
   const medicationCount = todayEntries.filter(
     (entry) => entry.type === "medication",
   ).length;
+  const latestDrugProfile = resolveLatestTodayDrugProfile(todayEntries, availableDrugs);
+  const pkDoses = latestDrugProfile
+    ? buildPkDoses(todayEntries, latestDrugProfile)
+    : [];
+  const shouldShowPkChart = Boolean(latestDrugProfile && pkDoses.length > 0);
 
   return (
     <section className={styles.page}>
@@ -47,6 +59,12 @@ export function DashboardPage() {
         />
         <SummaryLinkCard icon={Plus} label="+ Add entry" value="" detail="" to="/log" accent />
       </div>
+
+      {shouldShowPkChart && latestDrugProfile ? (
+        <Card className={styles.pkCard}>
+          <PkCurveChart drug={latestDrugProfile} doses={pkDoses} />
+        </Card>
+      ) : null}
 
       <section className={styles.section}>
         <h3 className={styles.sectionTitle}>Recent entries</h3>
@@ -163,4 +181,140 @@ function getNumericField(entry: Entry, field: string): number | undefined {
 function getStringField(entry: Entry, field: string): string | undefined {
   const value = (entry.data as Record<string, unknown>)[field];
   return typeof value === "string" ? value : undefined;
+}
+
+function buildPkDoses(entries: Entry[], drug: Drug): PkDoseMarker[] {
+  return entries
+    .filter((entry) => entry.type === "medication")
+    .map((entry) => {
+      const medication = getMedicationSnapshot(entry);
+      if (!medication) {
+        return undefined;
+      }
+
+      const resolvedDrug = resolveDrugForMedication(medication, [drug]);
+      if (!resolvedDrug || resolvedDrug.id !== drug.id) {
+        return undefined;
+      }
+
+      const doseMg = getMedicationDose(medication);
+      if (!isPositiveFiniteNumber(doseMg)) {
+        return undefined;
+      }
+
+      const withFood = medication.withFood === true;
+      return {
+        id: entry.id,
+        time: entry.occurredAt,
+        doseMg,
+        withFood,
+        label: `${resolvedDrug.name} ${formatDoseLabel(doseMg, medication.doseUnit)}`,
+      } as PkDoseMarker;
+    })
+    .filter((dose): dose is PkDoseMarker => Boolean(dose))
+    .sort((left, right) => left.time - right.time);
+}
+
+function resolveLatestTodayDrugProfile(entries: Entry[], drugs: Drug[]): Drug | undefined {
+  for (const entry of entries) {
+    if (entry.type !== "medication") {
+      continue;
+    }
+
+    const medication = getMedicationSnapshot(entry);
+    if (!medication) {
+      continue;
+    }
+
+    const resolvedDrug = resolveDrugForMedication(medication, drugs);
+    if (resolvedDrug) {
+      return resolvedDrug;
+    }
+  }
+
+  return undefined;
+}
+
+function resolveDrugForMedication(
+  medication: MedicationSnapshot,
+  drugs: Drug[],
+): Drug | undefined {
+  if (typeof medication.drugId === "string") {
+    const byId = drugs.find((drug) => drug.id === medication.drugId);
+    if (byId) {
+      return byId;
+    }
+  }
+
+  const candidates = [medication.brand, medication.drugName, medication.medicationType]
+    .filter((value): value is string => typeof value === "string")
+    .map(normalizeDrugIdentifier);
+
+  if (candidates.length === 0) {
+    return undefined;
+  }
+
+  return drugs.find((drug) => {
+    const normalizedId = normalizeDrugIdentifier(drug.id);
+    const normalizedName = normalizeDrugIdentifier(drug.name);
+    return candidates.some(
+      (candidate) => candidate === normalizedId || candidate === normalizedName,
+    );
+  });
+}
+
+function getMedicationDose(medication: MedicationSnapshot): number | undefined {
+  if (typeof medication.dose === "number" && Number.isFinite(medication.dose)) {
+    return medication.dose;
+  }
+
+  return undefined;
+}
+
+function formatDoseLabel(dose: number, unit?: string): string {
+  const normalizedUnit = typeof unit === "string" && unit.trim() ? unit.trim() : "mg";
+  return `${dose} ${normalizedUnit}`;
+}
+
+function normalizeDrugIdentifier(value: string): string {
+  return value.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_");
+}
+
+interface MedicationSnapshot {
+  drugName?: string;
+  medicationType?: string;
+  brand?: string;
+  dose?: number;
+  doseUnit?: string;
+  drugId?: string;
+  withFood?: boolean;
+}
+
+function getMedicationSnapshot(entry: Entry): MedicationSnapshot | undefined {
+  if (entry.type !== "medication" || typeof entry.data !== "object" || entry.data === null) {
+    return undefined;
+  }
+
+  const data = entry.data as Record<string, unknown>;
+  const doseValue = data.dose;
+  const parsedDose =
+    typeof doseValue === "number"
+      ? doseValue
+      : typeof doseValue === "string"
+        ? Number.parseFloat(doseValue)
+        : undefined;
+
+  return {
+    drugName: typeof data.drugName === "string" ? data.drugName : undefined,
+    medicationType: typeof data.medicationType === "string" ? data.medicationType : undefined,
+    brand: typeof data.brand === "string" ? data.brand : undefined,
+    dose: typeof parsedDose === "number" && Number.isFinite(parsedDose) ? parsedDose : undefined,
+    doseUnit: typeof data.doseUnit === "string" ? data.doseUnit : undefined,
+    drugId: typeof data.drugId === "string" ? data.drugId : undefined,
+    withFood: data.withFood === true,
+  };
+}
+
+function isPositiveFiniteNumber(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value) && value > 0;
 }
