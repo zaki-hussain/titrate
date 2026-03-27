@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/Button/Button";
 import { Card } from "@/components/Card/Card";
@@ -63,7 +63,9 @@ export function CognitiveTestRunnerPage() {
     currentQueueIndex >= 0 && currentQueueIndex < queue.length - 1;
   const nextInQueue = hasNextInQueue ? queue[currentQueueIndex + 1] : undefined;
 
-  const { transitionToCompleted } = stateMachine;
+  const { transitionToCompleted, transitionToInstructions } = stateMachine;
+  const resetTimer = timer.reset;
+  const clearVisibilityFlags = visibilityGuard.clearFlags;
 
   const onReactionTimeComplete = useCallback(
     async (payload: ReactionTimeResultPayload) => {
@@ -117,6 +119,15 @@ export function CognitiveTestRunnerPage() {
     },
     [timer, transitionToCompleted, visibilityGuard.interrupted],
   );
+
+  useLayoutEffect(() => {
+    if (!testType) {
+      return;
+    }
+    transitionToInstructions();
+    resetTimer();
+    clearVisibilityFlags();
+  }, [clearVisibilityFlags, resetTimer, testType, transitionToInstructions]);
 
   if (!testType) {
     return (
