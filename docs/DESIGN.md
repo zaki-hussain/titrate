@@ -703,3 +703,239 @@ At no point can a user accidentally modify or delete data. Every destructive or 
 Two paths to manage the catalog:
 1. **During logging**: "+ Add new" links in each cascading dropdown open an inline field. Fast for adding a single new brand or dosage.
 2. **Settings → Manage Medications**: Full tree view for reorganising, renaming, or removing catalog items. Better for initial setup or bulk changes.
+
+---
+
+## Phase 1b Page Designs
+
+### PK Concentration Curve (Dashboard Card)
+
+When medication doses are logged for today, a concentration curve card appears on the dashboard:
+
+```
+┌────────────────────────────────────┐
+│ Predicted Concentration            │
+│                                    │
+│  ┌─────────────────────────────┐  │
+│  │     ╱╲                      │  │
+│  │    ╱  ╲         ╱╲          │  │
+│  │   ╱    ╲       ╱  ╲         │  │
+│  │  ╱      ╲     ╱    ╲        │  │
+│  │ ╱        ╲___╱      ╲___    │  │
+│  │──────────────────────────── │  │
+│  │ 8AM    10    12    2PM  4PM │  │
+│  └─────────────────────────────┘  │
+│  ▲ 8:00 Concerta 36mg             │
+│  ▲ 12:30 Ritalin 10mg (🍴 food)  │
+└────────────────────────────────────┘
+```
+
+- Area fill under the curve using `--color-accent-muted`
+- Line: `--color-accent`, 2px
+- Dose markers: small triangles below the X-axis with drug name
+- Food icon (🍴) on doses flagged as "taken with food"
+- Current time: vertical dashed line at now
+- Y-axis: normalised 0–1 (no units shown — labelled "relative level")
+
+### Cognitive Test Page
+
+```
+┌────────────────────────────────────┐
+│ Cognitive Tests                    │
+├────────────────────────────────────┤
+│                                    │
+│  [ Run All Tests ]                 │
+│                                    │
+│  ┌─────────────────────────────┐  │
+│  │ ⏱  Reaction Time            │  │
+│  │ Last: 285 ms · CV 0.18      │  │
+│  │ ▁▂▃▂▃▄▃▅                    │  │
+│  │ Tested today     [ Start ]  │  │
+│  └─────────────────────────────┘  │
+│                                    │
+│  ┌─────────────────────────────┐  │
+│  │ 🧠  N-Back (2-back)         │  │
+│  │ Last: d' = 2.1 · 85%       │  │
+│  │ ▁▂▃▂▃▃▃▄                    │  │
+│  │ Tested 2 days ago [ Start ] │  │
+│  └─────────────────────────────┘  │
+│                                    │
+│  ┌─────────────────────────────┐  │
+│  │ 🔗  Trail Making            │  │
+│  │ Last: A 28s · B 62s         │  │
+│  │ ▅▄▃▃▃▂▂▂                    │  │
+│  │ Tested 5 days ago [ Start ] │  │
+│  └─────────────────────────────┘  │
+│                                    │
+│  ┌─────────────────────────────┐  │
+│  │ 🔢  Digit Span              │  │
+│  │ Last: Fwd 7 · Bwd 5        │  │
+│  │ ▃▃▃▄▄▅▅▅                    │  │
+│  │ Tested 5 days ago [ Start ] │  │
+│  └─────────────────────────────┘  │
+│                                    │
+└────────────────────────────────────┘
+```
+
+- Cards are tappable to start the test directly
+- Sparkline shows last 8 sessions
+- "Run All Tests" launches the recommended sequence: RT → N-Back → TMT → Digit Span
+
+### Cognitive Test — Active State (Reaction Time Example)
+
+```
+┌────────────────────────────────────┐
+│                                    │
+│                                    │
+│                                    │
+│                                    │
+│              ●                     │  ← Green circle (80px)
+│           (stimulus)               │
+│                                    │
+│                                    │
+│                                    │
+│                                    │
+│         Trial 12 of 30            │
+│  ━━━━━━━━━━━━━━━━░░░░░░░░░░      │  ← Progress bar
+│                                    │
+└────────────────────────────────────┘
+```
+
+- Full-screen, minimal UI during test
+- No navigation elements visible (prevents accidental exit)
+- Progress bar at bottom
+
+### Cognitive Test — Results Screen
+
+```
+┌────────────────────────────────────┐
+│ ✓  Reaction Time Complete          │
+├────────────────────────────────────┤
+│                                    │
+│  Median RT      285 ms            │
+│  Mean RT        301 ms            │
+│  Variability    CV = 0.18         │
+│  Fastest        210 ms            │
+│  Slowest        485 ms            │
+│                                    │
+│  vs. last:  ↓ 12ms faster         │
+│  vs. 7-day: → stable              │
+│                                    │
+│  ┌──────────────────────────────┐  │
+│  │      [ Save & Close ]        │  │
+│  └──────────────────────────────┘  │
+│                                    │
+└────────────────────────────────────┘
+```
+
+### Meal Logging Form
+
+```
+┌────────────────────────────────────┐
+│ ← Log Meal                        │
+├────────────────────────────────────┤
+│                                    │
+│  Template: [Select template  ▼]   │
+│                                    │
+│  Meal name: [                  ]  │
+│                                    │
+│  ▼ Nutrition details               │
+│  ┌─────────────────────────────┐  │
+│  │ Calories:  [       ] kcal   │  │
+│  │ Fat:       [       ] g      │  │
+│  │  Saturates:[       ] g      │  │
+│  │ Carbs:     [       ] g      │  │
+│  │  Sugars:   [       ] g      │  │
+│  │ Fibre:     [       ] g      │  │
+│  │ Protein:   [       ] g      │  │
+│  │ Salt:      [       ] g      │  │
+│  └─────────────────────────────┘  │
+│                                    │
+│  Time:  [Now · 12:30 PM     ✏ ]  │
+│  Notes: [                      ]  │
+│  ☐ Save as template                │
+│                                    │
+│  [ Save Entry ]                    │
+│                                    │
+└────────────────────────────────────┘
+```
+
+- "Nutrition details" section is **collapsed by default** — most quick logs only need a meal name
+- Template selector at top for fast entry of saved foods
+- All nutrition fields are optional — the form never shows validation errors for empty macros
+
+### Note Entry Form
+
+```
+┌────────────────────────────────────┐
+│ ← Add Note                        │
+├────────────────────────────────────┤
+│                                    │
+│  ┌─────────────────────────────┐  │
+│  │                             │  │
+│  │  (text area, 4+ lines)     │  │
+│  │                             │  │
+│  └─────────────────────────────┘  │
+│                                    │
+│  Tags:                             │
+│  [illness] [travel] [stress]       │
+│  [poor sleep] [exercise] [alcohol] │
+│  [+ custom]                        │
+│                                    │
+│  Time:  [Now · 3:15 PM     ✏ ]   │
+│                                    │
+│  [ Save Note ]                     │
+│                                    │
+└────────────────────────────────────┘
+```
+
+- Tags are shown as tappable pills — tap to toggle
+- "+ custom" allows adding a custom tag
+- Selected tags appear in a different colour (accent)
+
+### Profile Page
+
+```
+┌────────────────────────────────────┐
+│ ← Profile                         │
+├────────────────────────────────────┤
+│                                    │
+│  Personal                          │
+│  ┌─────────────────────────────┐  │
+│  │ Date of birth  [1990-05-15] │  │
+│  │ Sex            [Male     ▼] │  │
+│  └─────────────────────────────┘  │
+│                                    │
+│  Units                             │
+│  ┌─────────────────────────────┐  │
+│  │ Height unit    [cm       ▼] │  │
+│  └─────────────────────────────┘  │
+│                                    │
+│  Latest Measurements               │
+│  ┌─────────────────────────────┐  │
+│  │ Weight   78.5 kg   (today)  │  │
+│  │ Height   178 cm    (Mar 1)  │  │
+│  └─────────────────────────────┘  │
+│                                    │
+└────────────────────────────────────┘
+```
+
+### Navigation (updated for Phase 1b)
+
+Bottom nav / side nav gains a 6th item for cognitive tests:
+
+```
+Mobile bottom nav (6 items):
+  ●    ●    ●    ●    ●    ●
+Home  Log  Hist Tests Trend Set
+
+Desktop side nav:
+  🏠 Dashboard
+  ✏️ Log Entry
+  📋 History
+  🧠 Tests        ← new
+  📈 Trends
+  ⚙️ Settings
+```
+
+The Tests item uses the Brain icon from Lucide (`Brain`).

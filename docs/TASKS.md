@@ -1,6 +1,6 @@
 # Titrate — Implementation Tasks
 
-Phase 1 MVP broken into ordered, atomic tasks. Each task produces a working (if incomplete) app — no task leaves the build broken. Tasks are ordered by dependency: later tasks depend on earlier ones.
+Phase 1 MVP and Phase 1b (ADHD focus features) broken into ordered, atomic tasks. Each task produces a working (if incomplete) app — no task leaves the build broken. Tasks are ordered by dependency: later tasks depend on earlier ones.
 
 ---
 
@@ -405,9 +405,462 @@ Make the app installable and fully offline-capable.
 
 ---
 
+## Phase 1b — ADHD Focus Features
+
+Phase 1b transforms Titrate from a generic health tracker into a specialised ADHD medication and cognition tracker. These tasks depend on the Phase 1 MVP (Tasks 1–15) being substantially complete — specifically, the database layer (Task 4), UI components (Task 5), routing (Task 6), and the medication logging flow (Tasks 8–9) must be in place.
+
+Reference documents:
+- [PHARMACOKINETICS.md](PHARMACOKINETICS.md) — Drug library, PK formulae, absorption models
+- [COGNITIVE_TESTING.md](COGNITIVE_TESTING.md) — Test protocols, scoring, implementation specs
+- [ARCHITECTURE.md](ARCHITECTURE.md) — Updated data model with new types
+
+---
+
+## Task 16: Extended Types & Database Migration
+
+Add all new TypeScript types and migrate the Dexie schema for Phase 1b features.
+
+**Deliverables:**
+- `src/types/metrics.ts` updated:
+  - `HeightData` interface (value, unit, source, notes)
+  - `MealData` interface (name, templateId?, calories?, fat?, saturates?, carbohydrates?, sugars?, fibre?, protein?, salt?, notes?)
+  - `NoteData` interface (text, tags?)
+  - `CognitiveTestData` discriminated union (NBackResult, TrailMakingResult, DigitSpanResult, ReactionTimeResult) — full interfaces per COGNITIVE_TESTING.md
+  - `MedicationData` extended with `drugId?`, `withFood?`, `referencePeak?`
+  - `MetricEntry` union updated to include all new types
+  - `MealTemplate` interface
+  - `Drug`, `Phase`, `Molecule`, `ReleaseType` types for PK modelling
+- `src/types/settings.ts` updated:
+  - `ProfileSettings` interface (dateOfBirth?, sex?, heightUnit?)
+  - Profile fields added to `Settings` type
+- `src/db/database.ts`:
+  - Dexie version 2 schema: adds `customDrugs` and `mealTemplates` tables
+  - Migration from v1 → v2 (no data transformation needed, just new tables)
+- `src/db/hooks.ts`:
+  - `useMealTemplates()` — live query for meal templates
+  - `useCustomDrugs()` — live query for user-added drugs
+  - `useProfile()` — helper to read profile settings
+- `src/db/operations.ts`:
+  - `createMealTemplate(template)`, `updateMealTemplate(id, changes)`, `deleteMealTemplate(id)`
+  - `createCustomDrug(drug)`, `updateCustomDrug(id, changes)`, `deleteCustomDrug(id)`
+  - `setProfileField(key, value)` — wrapper for profile settings
+
+**Acceptance:**
+- All new types compile with `strict: true`
+- Database migrates cleanly from v1 to v2 (existing data preserved)
+- Can create/read/update meal templates and custom drugs via browser console
+
+---
+
+## Task 17: Drug Library Data File
+
+Create the static drug library with all pre-built ADHD medication PK parameters.
+
+**Deliverables:**
+- `src/data/drug-library.ts`:
+  - Exports `DRUG_LIBRARY: Drug[]` — array of 14 pre-built drug entries
+  - All parameters from PHARMACOKINETICS.md: Ritalin IR, Ritalin LA, Concerta, Delmosart, Equasym XL, Medikinet XL, Elvanse, Vyvanse, Dexamfetamine IR, Adderall IR, Adderall XR, Atomoxetine (Strattera), Guanfacine XR (Intuniv), Guanfacine IR (Tenex), Viloxazine XR (Qelbree)
+  - Helper functions: `getDrugById(id)`, `getDrugsByMolecule(molecule)`, `getAllDrugs()` (merges library + custom drugs)
+  - Each entry has accurate `phases`, `tHalfHr`, `foodEffect`, `availableDoses` per the PHARMACOKINETICS.md specification
+- Phase fractions validated to sum to 1.0 for each drug (add a build-time assertion or unit test)
+
+**Acceptance:**
+- `DRUG_LIBRARY` contains all drugs listed in PHARMACOKINETICS.md
+- TypeScript types are satisfied — no type errors
+- `getDrugById("concerta")` returns the Concerta entry with correct parameters
+- Phase fractions sum to 1.0 for every drug
+
+---
+
+## Task 18: Pharmacokinetic Engine
+
+Implement the core PK computation engine — the Bateman equation, multi-dose stacking, and normalised concentration curves.
+
+**Deliverables:**
+- `src/features/pharmacokinetics/pkEngine.ts`:
+  - `computeKel(tHalfHr: number): number` — returns ln(2) / tHalfHr
+  - `computePhaseConcentration(t: number, doseTime: number, phase: Phase, kEl: number, withFood: boolean, foodEffect: FoodEffect): number` — Bateman equation for one phase
+  - `computeTotalConcentration(t: number, doses: DoseEvent[], drug: Drug): number` — sums all phases across all recent doses (within 5 × tHalfHr lookback window)
+  - `computeConcentrationCurve(doses: DoseEvent[], drug: Drug, startTime: number, endTime: number, resolution: number): { time: number, concentration: number, normalised: number }[]` — generates the full curve at given resolution (default 1-minute intervals)
+  - `computeReferencePeak(doses: DoseEvent[], drug: Drug, fromTime: number): number` — sweep 24h to find max concentration for normalisation
+  - `deriveKaFromTpeak(tPeakHr: number, kEl: number): number` — numerical solver (Newton-Raphson) for custom drug entry
+  - `deriveKaFromOnset(onsetHr: number): number` — rough inversion: 3 / onsetHr
+- `src/features/pharmacokinetics/pkEngine.test.ts` (if Vitest is set up):
+  - Unit tests verifying known PK profiles (e.g., Ritalin IR should peak at ~1.9hr, Concerta should show ascending profile with Tmax ~6-8hr)
+  - Test multi-dose stacking (two IR doses 4hr apart should show correct superposition)
+  - Test food effect application
+
+**Acceptance:**
+- `computeConcentrationCurve` for Ritalin IR produces a curve peaking at ~1.9 hours with correct decay
+- Concerta produces an ascending profile with peak at ~6-8 hours
+- Multi-dose stacking sums contributions correctly
+- Food effect shifts the curve as expected (Medikinet XL with food vs without)
+
+---
+
+## Task 19: PK Concentration Chart
+
+Build the UI component that displays the predicted plasma concentration timeline.
+
+**Deliverables:**
+- `src/features/pharmacokinetics/PkCurveChart.tsx` + CSS module:
+  - Recharts `AreaChart` showing the normalised concentration curve (0–1 on Y-axis, time on X-axis)
+  - Time range: from first dose of the day to 24 hours after last dose (or current time + 4 hours, whichever is longer)
+  - Dose markers: vertical dashed lines at each dose time, with a small label showing the drug name and dose
+  - Current time indicator: vertical line at the current time (if the chart shows current/future time)
+  - Food flag indicator: small fork/knife icon on dose markers where `withFood` is true
+  - Area fill under the curve using `--color-accent-muted`
+  - Line colour: `--color-accent`
+  - Responsive: fills available width, height ~200px
+- Integration with Dashboard:
+  - If the user has medication entries today, show the PK curve card on the dashboard below the summary cards
+  - The chart auto-updates as new doses are logged
+
+**Acceptance:**
+- Logging a dose of Concerta 36mg shows an ascending concentration curve over ~10 hours
+- Logging two doses of Ritalin IR 4 hours apart shows two overlapping peaks
+- The "with food" flag visually adjusts the curve for Medikinet XL
+- Chart is responsive and renders correctly on mobile
+
+---
+
+## Task 20: Medication Form — PK Integration
+
+Extend the existing medication form with PK-related fields and drug library integration.
+
+**Deliverables:**
+- Update `src/features/medications/MedicationForm.tsx`:
+  - When a drug from the library is selected, auto-populate the `drugId` field on the entry
+  - Add "Taken with food" toggle (checkbox or switch) — defaults based on drug (e.g., always on for Medikinet XL, with a note explaining why)
+  - After saving a dose, compute and store `referencePeak` on the entry (for normalisation)
+  - Drug library selector: when adding a medication type, offer to link it to a library drug (dropdown of library drugs filtered by molecule)
+- Update `src/features/medications/MedicationCatalog.tsx`:
+  - Show PK information on library drugs (half-life, release type) as read-only metadata
+  - Allow creating custom drugs with PK parameters (new form with phase editor)
+
+**Acceptance:**
+- Selecting Concerta from the catalog auto-fills the drug library link
+- "Taken with food" toggle is present and defaults correctly per drug
+- Custom drug creation with PK parameters works (user can define phases, half-life, food effects)
+
+---
+
+## Task 21: Personal Profile Page
+
+Build the profile settings page for DOB, sex, and body measurement preferences.
+
+**Deliverables:**
+- `src/features/profile/ProfilePage.tsx` + CSS module:
+  - Date of birth: date input, stored as ISO 8601 string
+  - Sex: select (male / female / other)
+  - Height unit preference: toggle (cm / ft+in)
+  - Display current weight and height from latest entries (read-only, with "last recorded" timestamp)
+  - Link to log new height measurement
+- Route: `/settings/profile` (linked from Settings page)
+- Settings page updated: add "Profile" link/section
+- All profile fields persist in settings DB
+
+**Acceptance:**
+- Can set DOB, sex, and height unit preference
+- Data persists across refreshes
+- Profile page shows latest weight and height from entry history
+
+---
+
+## Task 22: Height Logging
+
+Add height as a loggable metric, with support for automated entry sources.
+
+**Deliverables:**
+- `src/features/height/HeightForm.tsx` + CSS module:
+  - Height value (required), unit from settings (cm or ft+in)
+  - Source selector: defaults to "manual", options: manual, api, device
+  - Time field (defaults to now, editable)
+  - Notes (optional)
+  - Save creates entry with type "height"
+- LogEntryPage updated: add Height to the metric type selector grid
+- EntryDetailPage: render height entries in read-only and edit modes
+- EntryCard: render height entries with appropriate icon (Ruler icon from Lucide)
+
+**Acceptance:**
+- Can log height with correct unit from settings
+- Height entries appear in history, dashboard, and detail views
+- Source field is stored correctly (defaults to "manual")
+
+---
+
+## Task 23: Meal Logging & Templates
+
+Build the meal logging form and meal template management.
+
+**Deliverables:**
+- `src/features/meals/MealForm.tsx` + CSS module:
+  - Meal name (required text input)
+  - Template selector: dropdown of saved templates. Selecting a template auto-fills all fields. "Use template" button.
+  - Nutritional fields (all optional): calories, fat, saturates, carbohydrates, sugars, fibre, protein, salt
+  - Each field has appropriate units displayed (kcal, g, g, g, g, g, g, g)
+  - Collapsible "Nutrition details" section — hides the macro fields by default to keep the form clean when only logging a meal name
+  - Time field (defaults to now, editable)
+  - Notes (optional)
+  - "Save as template" checkbox — if checked, also saves the meal as a template for future use
+- `src/features/meals/MealTemplateManager.tsx` + CSS module:
+  - Route: `/settings/meals` (linked from Settings page)
+  - List of saved meal templates with name and calorie summary
+  - Tap to edit a template's nutritional values
+  - Delete with ConfirmModal
+  - "Add template" button for creating templates outside the logging flow
+- LogEntryPage updated: add Meal to the metric type selector grid (UtensilsCrossed icon)
+- EntryCard: render meal entries with calorie count (if available) and name
+
+**Acceptance:**
+- Can log a meal with just a name (no macros required)
+- Can log a meal with partial macros (e.g., only calories)
+- Can log a meal with full macros
+- Selecting a template auto-fills the form
+- "Save as template" creates a reusable template
+- Meal templates can be managed in Settings
+- **No "daily total" or completeness assumptions** — the UI never implies all meals are logged
+
+---
+
+## Task 24: Generic Notes
+
+Add the ability to create free-text notes with optional tags.
+
+**Deliverables:**
+- `src/features/notes/NoteForm.tsx` + CSS module:
+  - Text field (required, multi-line textarea)
+  - Tags: comma-separated text input, or tap-to-add tag pills from common suggestions (illness, travel, stress, poor sleep, exercise, alcohol)
+  - Time field (defaults to now, editable)
+  - Save creates entry with type "note"
+- LogEntryPage updated: add Note to the metric type selector grid (StickyNote icon)
+- EntryCard: render note entries showing the first ~50 characters of text and any tags as pills
+- EntryDetailPage: render note entries in read-only and edit modes
+- Timeline integration: notes appear inline in the History view alongside other entries, clearly distinguished by their icon and tag pills
+
+**Acceptance:**
+- Can create a note with text and optional tags
+- Notes appear in the history timeline at the correct timestamp
+- Tags render as coloured pills on the entry card
+- Can edit and delete notes like any other entry
+
+---
+
+## Task 25: Cognitive Test Infrastructure
+
+Build the shared test infrastructure: state machine, timing utilities, test page routing, and result storage.
+
+**Deliverables:**
+- `src/features/cognitive-tests/testUtils.ts`:
+  - `TestState` enum: `IDLE | INSTRUCTIONS | COUNTDOWN | RUNNING | COMPLETED`
+  - `useTestStateMachine()` hook: manages transitions, prevents navigation during RUNNING
+  - `useHighResTimer()` hook: wraps `performance.now()` for stimulus timing
+  - `useVisibilityGuard()` hook: pauses/invalidates tests on tab switch (per COGNITIVE_TESTING.md rules)
+  - `zScore(p: number): number` — Abramowitz & Stegun approximation for d-prime computation
+  - `CountdownOverlay` component: 3-2-1 countdown between INSTRUCTIONS and RUNNING
+- `src/features/cognitive-tests/CognitiveTestPage.tsx` + CSS module:
+  - Route: `/tests` (add to nav bar as a 6th item, Brain icon from Lucide)
+  - Grid of test cards showing: test name, last result summary, sparkline of recent sessions, "last tested" timestamp
+  - "Run All Tests" button: queues all four tests in recommended order (RT → N-Back → TMT → Digit Span)
+  - Tap a test card to start that individual test
+- Route: `/tests/:testType` for individual test execution
+- App.tsx updated with new routes
+
+**Acceptance:**
+- Cognitive test page is accessible from the navigation bar
+- Test cards show last results (or "Not yet tested" state)
+- Countdown overlay works with correct 3-2-1 timing
+- Tab visibility detection pauses/flags tests correctly
+- State machine prevents navigation during an active test
+
+---
+
+## Task 26: Reaction Time Test
+
+Implement the simple and choice reaction time tests.
+
+**Deliverables:**
+- `src/features/cognitive-tests/ReactionTimeTest.tsx` + CSS module:
+  - **Simple RT mode:**
+    - Full-screen test area with fixation cross
+    - Green circle stimulus (80px) appears after random ISI (1–4 seconds)
+    - 25 stimulus trials + 5 catch trials (random order)
+    - Response via tap/spacebar. Timing via `event.timeStamp` − stimulus onset
+    - Anticipation detection (< 100ms) and lapse detection (> 1500ms)
+  - **Choice RT mode:**
+    - Left/right arrow stimulus at centre
+    - Tap left/right screen half or press arrow keys
+    - 40 stimulus trials + 5 catch trials
+    - Anticipation threshold: 150ms, lapse threshold: 2000ms
+  - Results screen: median RT, mean RT, SD, CV, fastest, slowest, anticipation count, lapse count, false alarms
+  - Mode selector: simple or choice (simple is default)
+  - Uses `requestAnimationFrame` for stimulus onset timing
+- Results saved as entry with type "cognitive-test", data matching `ReactionTimeResult`
+
+**Acceptance:**
+- Simple RT completes in ~2 minutes with 30 trials
+- Catch trials (no stimulus) are correctly detected — responding is a false alarm
+- Response times are accurate to within a few milliseconds
+- CV (coefficient of variation) is computed correctly
+- Results are saved and appear in history
+
+---
+
+## Task 27: N-Back Test
+
+Implement the N-Back working memory test.
+
+**Deliverables:**
+- `src/features/cognitive-tests/NBackTest.tsx` + CSS module:
+  - N-level selector: 1-back, 2-back (default), 3-back
+  - Letter stimulus (72px+ font) displayed for 500ms, fixation cross for 2000ms ISI
+  - 20 scorable trials + N buffer trials (22 total for 2-back)
+  - 30% target ratio (6 of 20 scorable trials are matches)
+  - Large "MATCH" button (and spacebar on desktop) — tap when current letter matches N-back
+  - Sequence generation with constraints (no consecutive targets, no lure matches)
+  - Progress bar showing trial count
+  - No per-trial feedback during the test
+  - Results screen: d-prime, accuracy, mean hit RT
+  - d-prime computation using log-linear corrected hit/FA rates and z-score transform
+- Instructions screen with 3 worked examples showing visual arrows for the match concept
+- Results saved as entry with type "cognitive-test", data matching `NBackResult`
+
+**Acceptance:**
+- Test runs for ~55 seconds (22 trials × 2.5s)
+- d-prime is computed correctly (verified against manual calculation)
+- Accuracy and hit RT are reported
+- Sequence has correct target ratio and respects generation constraints
+- Results are saved to the database
+
+---
+
+## Task 28: Trail Making Test
+
+Implement the Trail Making Test (Parts A and B) using Canvas.
+
+**Deliverables:**
+- `src/features/cognitive-tests/TrailMakingTest.tsx` + CSS module:
+  - **Part A:** 25 numbered circles (1–25), tap in order
+  - **Part B:** 25 circles alternating numbers and letters (1→A→2→B→...→13)
+  - Canvas rendering:
+    - Circle layout via Poisson disk sampling (Bridson's algorithm)
+    - Minimum distance constraint between circles
+    - Path crossing validation (regenerate if > 3 crossings)
+    - 30px edge padding
+    - Responsive canvas sizing (minimum 300×300px)
+  - Circle states: inactive (muted), current target (accent pulse), completed (accent fill with connecting line)
+  - Error handling: wrong tap → red flash (200ms), error counted, does not advance
+  - Active trail line from last completed circle to finger/cursor position
+  - Timer: starts on first correct tap, stops on last
+  - Practice round: 5 circles before the real test (results discarded)
+  - Results screen: completion time, error count, per-segment times
+  - Part A then Part B (optional — user can skip Part B)
+  - B/A ratio computed and displayed when both parts are completed
+- Results saved as entry with type "cognitive-test", data matching `TrailMakingResult` (one entry per part)
+
+**Acceptance:**
+- 25 circles are evenly distributed on the canvas without excessive overlap
+- Tapping the correct circle advances the trail with a connecting line
+- Tapping the wrong circle flashes red and counts an error
+- Completion time is accurate
+- Canvas renders correctly on different screen sizes
+- Part B correctly alternates numbers and letters
+
+---
+
+## Task 29: Digit Span Test
+
+Implement the Digit Span test (forward and backward modes).
+
+**Deliverables:**
+- `src/features/cognitive-tests/DigitSpanTest.tsx` + CSS module:
+  - Mode selector: Forward or Backward (or both sequentially)
+  - **Digit presentation:**
+    - Digits 1–9 (no zero), shown one at a time at 1/second (800ms visible, 200ms blank)
+    - Large centred font (48px+)
+    - "Get ready..." screen for 1 second before each sequence
+  - **Input:**
+    - On-screen number pad (3×3 grid of 1–9, plus backspace and submit)
+    - Entered digits shown as filled dots above the pad
+    - For backward mode: clear "Enter digits in REVERSE order" label
+    - Backward confusion detection: if user enters forward sequence, show reminder toast
+  - **Sequence generation:**
+    - No digit repeats within a sequence
+    - No ascending/descending runs of 3+
+    - Two different sequences per span length
+  - **Progression:**
+    - Forward: start at span 3, increase by 1
+    - Backward: start at span 2, increase by 1
+    - 2 trials per span. Both wrong → test ends
+    - Max span: 9 (forward), 8 (backward)
+  - Results screen: max span, total correct trials, mode
+- Results saved as entry with type "cognitive-test", data matching `DigitSpanResult`
+
+**Acceptance:**
+- Digits appear one at a time with correct timing (1 per second)
+- Number pad works on mobile and desktop
+- Forward mode: user enters digits in same order
+- Backward mode: user enters digits in reverse order
+- Test stops when both trials at a span are failed
+- Max span is correctly computed
+
+---
+
+## Task 30: Cognitive Test Results & Trends
+
+Add cognitive test results to the trends page and history view, with medication correlation readiness.
+
+**Deliverables:**
+- History page updated:
+  - Cognitive test entries render with appropriate icons and summary (e.g., "N-Back · d' = 2.3 · 90%")
+  - Filter includes cognitive test types
+- Trends page updated:
+  - New metric type in selector: "Cognitive Tests"
+  - Sub-selector for specific test type (N-Back, Trail Making, Digit Span, Reaction Time)
+  - **Reaction Time trends:** Line chart of median RT over time. Secondary line for CV. Summary stats.
+  - **N-Back trends:** Line chart of d-prime over time. Summary stats.
+  - **Trail Making trends:** Dual line (Part A, Part B completion times). B/A ratio chart.
+  - **Digit Span trends:** Line chart of max span (forward/backward as separate lines).
+  - Baseline period shading: first 5 sessions shown with distinct visual treatment (dashed line or shaded band)
+- Dashboard updated:
+  - If cognitive tests have been taken today, show a summary card (e.g., "Tests: 2 completed")
+
+**Acceptance:**
+- Cognitive test entries appear correctly in history with appropriate cards
+- Each test type has a dedicated trend chart with correct data
+- Baseline period (first 5 sessions) is visually distinguished
+- Summary statistics are mathematically correct
+
+---
+
+## Task 31: Update Dashboard for Phase 1b
+
+Extend the dashboard to show the PK curve, recent cognitive test results, and new entry types.
+
+**Deliverables:**
+- Dashboard page updated:
+  - **PK curve card:** If medication doses are logged today, show the predicted concentration curve (from Task 19). Full-width card below the summary grid.
+  - **Summary grid expanded:** Add cards for cognitive tests (today's count), meals (today's logged total, with explicit "logged" qualifier), and notes (today's count)
+  - **Recent entries:** Include all new entry types (meals, notes, cognitive tests, height) with appropriate icons and summaries
+  - **Quick actions:** The "+ Add entry" card offers quick access to all entry types (not just medication/BP/weight)
+- EntryCard updated: handle rendering of all new entry types with appropriate icons:
+  - Meal: UtensilsCrossed icon, show name + calories if available
+  - Note: StickyNote icon, show first ~50 chars + tag pills
+  - Cognitive test: Brain icon, show test type + primary score
+  - Height: Ruler icon, show value + unit
+
+**Acceptance:**
+- PK curve appears on dashboard when medication doses exist for today
+- All new entry types render correctly in the recent entries list
+- Summary cards for new types show correct counts/values
+- Quick-add flow supports all entry types
+
+---
+
 ## Task Dependency Graph
 
 ```
+Phase 1 (Tasks 1–15):
 Task 1 (Scaffolding)
   └─► Task 2 (Styles)
        └─► Task 3 (Types)
@@ -423,4 +876,22 @@ Task 1 (Scaffolding)
                  │         │                        └─► Task 13 (History)
                  │         └─► Task 14 (Trends) — after Task 12
                  └─► Task 15 (PWA) — can run any time after Task 1
+
+Phase 1b (Tasks 16–31) — all depend on Phase 1 core (Tasks 1–11):
+Task 16 (Extended Types & DB Migration) — after Task 4
+  ├─► Task 17 (Drug Library Data) — after Task 16
+  │    └─► Task 18 (PK Engine) — after Task 17
+  │         └─► Task 19 (PK Chart) — after Task 18, Task 14
+  │              └─► Task 20 (Med Form PK Integration) — after Task 19, Task 9
+  ├─► Task 21 (Profile Page) — after Task 16, Task 7
+  ├─► Task 22 (Height Logging) — after Task 16, Task 10
+  ├─► Task 23 (Meal Logging & Templates) — after Task 16, Task 10
+  ├─► Task 24 (Generic Notes) — after Task 16, Task 10
+  ├─► Task 25 (Cognitive Test Infrastructure) — after Task 16, Task 6
+  │    ├─► Task 26 (Reaction Time Test) — after Task 25
+  │    ├─► Task 27 (N-Back Test) — after Task 25
+  │    ├─► Task 28 (Trail Making Test) — after Task 25
+  │    └─► Task 29 (Digit Span Test) — after Task 25
+  └─► Task 30 (Cognitive Trends) — after Tasks 26–29, Task 14
+       └─► Task 31 (Dashboard Phase 1b) — after Tasks 19, 22, 23, 24, 30, Task 12
 ```
