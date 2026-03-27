@@ -1,18 +1,23 @@
+import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { Layout } from "@/components/Layout/Layout";
+import { DashboardPage } from "@/pages/DashboardPage";
+import { HistoryPage } from "@/pages/HistoryPage";
+import { LogEntryPage } from "@/pages/LogEntryPage";
+import { SettingsPage } from "@/pages/SettingsPage";
+import { TrendsPage } from "@/pages/TrendsPage";
+
 export default function App() {
   return (
-    <div
-      style={{
-        minHeight: "100vh",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        background: "#0f0f0f",
-        color: "#f0f0f0",
-        fontFamily:
-          '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
-      }}
-    >
-      <h1>Titrate</h1>
-    </div>
+    <BrowserRouter>
+      <Layout>
+        <Routes>
+          <Route path="/" element={<DashboardPage />} />
+          <Route path="/log" element={<LogEntryPage />} />
+          <Route path="/history" element={<HistoryPage />} />
+          <Route path="/trends" element={<TrendsPage />} />
+          <Route path="/settings" element={<SettingsPage />} />
+        </Routes>
+      </Layout>
+    </BrowserRouter>
   );
 }

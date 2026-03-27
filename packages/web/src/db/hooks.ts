@@ -1,0 +1,78 @@
+import Dexie from "dexie";
+import { useLiveQuery } from "dexie-react-hooks";
+import { db } from "@/db/database";
+import type {
+  Entry,
+  MedicationCatalogBrand,
+  MedicationCatalogDosage,
+  MedicationCatalogType,
+} from "@/types/metrics";
+import type { SettingRecord } from "@/types/settings";
+
+export function useEntries(type?: string, from?: number, to?: number): Entry[] {
+  return useLiveQuery(
+    async () => {
+      const rows = type
+        ? await db.entries
+            .where("[type+occurredAt]")
+            .between(
+              [type, from ?? Dexie.minKey],
+              [type, to ?? Dexie.maxKey],
+              true,
+              true,
+            )
+            .toArray()
+        : await db.entries
+            .where("occurredAt")
+            .between(from ?? Dexie.minKey, to ?? Dexie.maxKey, true, true)
+            .toArray();
+
+      return rows
+        .filter((entry) => !entry.deletedAt)
+        .sort((left, right) => right.occurredAt - left.occurredAt);
+    },
+    [type, from, to],
+    [],
+  );
+}
+
+export function useEntry(id: string): Entry | undefined {
+  return useLiveQuery(async () => db.entries.get(id), [id]);
+}
+
+export function useMedCatalogTypes(): MedicationCatalogType[] {
+  return useLiveQuery(
+    async () => db.medCatalogTypes.orderBy("sortOrder").toArray(),
+    [],
+    [],
+  );
+}
+
+export function useMedCatalogBrands(typeId?: string): MedicationCatalogBrand[] {
+  return useLiveQuery(async () => {
+    if (!typeId) {
+      return [];
+    }
+
+    return db.medCatalogBrands.where("typeId").equals(typeId).sortBy("sortOrder");
+  }, [typeId], []);
+}
+
+export function useMedCatalogDosages(brandId?: string): MedicationCatalogDosage[] {
+  return useLiveQuery(async () => {
+    if (!brandId) {
+      return [];
+    }
+
+    return db.medCatalogDosages.where("brandId").equals(brandId).sortBy("sortOrder");
+  }, [brandId], []);
+}
+
+export function useSetting<TValue = unknown>(
+  key: string,
+): SettingRecord<TValue> | undefined {
+  return useLiveQuery(
+    async () => (await db.settings.get(key)) as SettingRecord<TValue> | undefined,
+    [key],
+  );
+}
