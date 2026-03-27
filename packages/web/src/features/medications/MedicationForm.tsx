@@ -3,6 +3,8 @@ import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/Button/Button";
 import { Input } from "@/components/Input/Input";
 import { Select, type SelectOption } from "@/components/Select/Select";
+import { DRUG_LIBRARY, getDrugById } from "@/data/drug-library";
+import { db } from "@/db/database";
 import {
   useMedCatalogBrands,
   useMedCatalogDosages,
@@ -14,12 +16,17 @@ import {
   createMedBrand,
   createMedDosage,
   createMedType,
+  getSetting,
   setSetting,
 } from "@/db/operations";
+import { computeReferencePeak, type DoseEvent } from "@/features/pharmacokinetics/pkEngine";
+import type { Drug } from "@/types/metrics";
 import type { LastMedicationSetting } from "@/types/settings";
 import styles from "@/features/medications/MedicationForm.module.css";
 
 const LAST_MEDICATION_KEY = "lastMedication";
+const MED_TYPE_DRUG_LINKS_KEY = "medTypeDrugLinks";
+const EMPTY_DRUG_LINKS: Record<string, string> = {};
 
 interface MedicationFormErrors {
   drugNameId?: string;
@@ -32,17 +39,27 @@ export function MedicationForm() {
   const navigate = useNavigate();
   const types = useMedCatalogTypes();
   const lastMedication = useSetting<LastMedicationSetting>(LAST_MEDICATION_KEY);
+  const medTypeDrugLinksSetting = useSetting<Record<string, string>>(
+    MED_TYPE_DRUG_LINKS_KEY,
+  );
+  const medTypeDrugLinks = useMemo(
+    () => medTypeDrugLinksSetting?.value ?? EMPTY_DRUG_LINKS,
+    [medTypeDrugLinksSetting?.value],
+  );
 
   const [selectedDrugNameId, setSelectedDrugNameId] = useState("");
   const [selectedBrandId, setSelectedBrandId] = useState("");
   const [selectedDosageId, setSelectedDosageId] = useState("");
   const [occurredAt, setOccurredAt] = useState(toDateTimeLocalString(new Date()));
   const [notes, setNotes] = useState("");
+  const [withFood, setWithFood] = useState(false);
   const [errors, setErrors] = useState<MedicationFormErrors>({});
   const [isSaving, setIsSaving] = useState(false);
 
   const [isAddingDrugName, setIsAddingDrugName] = useState(false);
   const [newDrugName, setNewDrugName] = useState("");
+  const [newDrugMolecule, setNewDrugMolecule] = useState<string>("");
+  const [newDrugLinkId, setNewDrugLinkId] = useState("");
   const [isAddingBrand, setIsAddingBrand] = useState(false);
   const [newBrandName, setNewBrandName] = useState("");
   const [isAddingDosage, setIsAddingDosage] = useState(false);
@@ -122,6 +139,46 @@ export function MedicationForm() {
     () => dosages.find((dosage) => dosage.id === selectedDosageId),
     [dosages, selectedDosageId],
   );
+  const moleculeOptions = useMemo<SelectOption[]>(
+    () =>
+      Array.from(new Set(DRUG_LIBRARY.map((drug) => drug.molecule)))
+        .sort((left, right) => left.localeCompare(right))
+        .map((molecule) => ({
+          value: molecule,
+          label: formatMoleculeLabel(molecule),
+        })),
+    [],
+  );
+  const linkedDrugOptions = useMemo<SelectOption[]>(
+    () =>
+      DRUG_LIBRARY.filter((drug) => drug.molecule === newDrugMolecule).map((drug) => ({
+        value: drug.id,
+        label: `${drug.name} (${formatReleaseTypeLabel(drug.releaseType)})`,
+      })),
+    [newDrugMolecule],
+  );
+  const selectedDrugProfile = useMemo(() => {
+    if (!selectedDrugNameId) {
+      return undefined;
+    }
+
+    const linkedDrugId = medTypeDrugLinks[selectedDrugNameId];
+    const byTypeLink = linkedDrugId ? getDrugById(linkedDrugId) : undefined;
+    if (byTypeLink) {
+      return byTypeLink;
+    }
+
+    if (!selectedDrugName) {
+      return undefined;
+    }
+
+    return getDrugById(normalizeDrugIdentifier(selectedDrugName.name));
+  }, [medTypeDrugLinks, selectedDrugName, selectedDrugNameId]);
+
+  useEffect(() => {
+    const defaultWithFood = shouldDefaultWithFood(selectedDrugProfile);
+    setWithFood(defaultWithFood);
+  }, [selectedDrugProfile]);
 
   const handleDrugNameChange = (drugNameId: string) => {
     setSelectedDrugNameId(drugNameId);
@@ -148,10 +205,19 @@ export function MedicationForm() {
     }
 
     const createdType = await createMedType(name);
+    const maybeLinkedDrug =
+      (newDrugLinkId ? getDrugById(newDrugLinkId) : undefined) ??
+      getDrugById(normalizeDrugIdentifier(name));
+    if (maybeLinkedDrug) {
+      await setDrugLinkForType(createdType.id, maybeLinkedDrug.id);
+    }
+
     setSelectedDrugNameId(createdType.id);
     setSelectedBrandId("");
     setSelectedDosageId("");
     setNewDrugName("");
+    setNewDrugMolecule("");
+    setNewDrugLinkId("");
     setIsAddingDrugName(false);
   };
 
@@ -219,6 +285,14 @@ export function MedicationForm() {
 
     try {
       setIsSaving(true);
+      const linkedDrugId = await getLinkedDrugId(selectedDrugNameId, selectedDrugName.name);
+      const linkedDrug = linkedDrugId ? getDrugById(linkedDrugId) : undefined;
+      const doseEvent = buildDoseEvent(occurredAtTimestamp, selectedDosage.dose, withFood);
+      const referencePeak =
+        linkedDrug && doseEvent
+          ? await computeLinkedReferencePeak(linkedDrug, doseEvent)
+          : undefined;
+
       await createEntry({
         type: "medication",
         occurredAt: occurredAtTimestamp,
@@ -227,6 +301,9 @@ export function MedicationForm() {
           brand: selectedBrand.name,
           dose: selectedDosage.dose,
           doseUnit: selectedDosage.unit,
+          drugId: linkedDrug?.id,
+          withFood,
+          referencePeak,
           notes: notes.trim() || undefined,
         },
       });
@@ -264,10 +341,21 @@ export function MedicationForm() {
         <InlineAddDrugName
           value={newDrugName}
           onChange={setNewDrugName}
+          molecule={newDrugMolecule}
+          onMoleculeChange={(nextMolecule) => {
+            setNewDrugMolecule(nextMolecule);
+            setNewDrugLinkId("");
+          }}
+          linkedDrugId={newDrugLinkId}
+          onLinkedDrugChange={setNewDrugLinkId}
+          moleculeOptions={moleculeOptions}
+          linkedDrugOptions={linkedDrugOptions}
           onSubmit={handleAddDrugName}
           onCancel={() => {
             setIsAddingDrugName(false);
             setNewDrugName("");
+            setNewDrugMolecule("");
+            setNewDrugLinkId("");
           }}
         />
       ) : null}
@@ -332,6 +420,21 @@ export function MedicationForm() {
       />
       <p className={styles.helperText}>Defaults to now. You can edit if logging later.</p>
 
+      <label className={styles.checkboxRow}>
+        <input
+          type="checkbox"
+          checked={withFood}
+          onChange={(event) => setWithFood(event.target.checked)}
+          className={styles.checkboxInput}
+        />
+        <span className={styles.checkboxLabel}>Taken with food</span>
+      </label>
+      <p className={styles.helperText}>
+        {selectedDrugProfile?.id === "medikinet_xl"
+          ? "Defaults to on for Medikinet XL because its intended profile requires food."
+          : "Toggle if this dose was taken with food so PK modelling can adjust absorption."}
+      </p>
+
       <div className={styles.notesField}>
         <label className={styles.notesLabel} htmlFor="medication-notes">
           Notes (optional)
@@ -355,14 +458,46 @@ export function MedicationForm() {
 interface InlineAddTypeProps {
   value: string;
   onChange: (value: string) => void;
+  molecule: string;
+  onMoleculeChange: (molecule: string) => void;
+  linkedDrugId: string;
+  onLinkedDrugChange: (drugId: string) => void;
+  moleculeOptions: SelectOption[];
+  linkedDrugOptions: SelectOption[];
   onSubmit: () => Promise<void>;
   onCancel: () => void;
 }
 
-function InlineAddDrugName({ value, onChange, onSubmit, onCancel }: InlineAddTypeProps) {
+function InlineAddDrugName({
+  value,
+  onChange,
+  molecule,
+  onMoleculeChange,
+  linkedDrugId,
+  onLinkedDrugChange,
+  moleculeOptions,
+  linkedDrugOptions,
+  onSubmit,
+  onCancel,
+}: InlineAddTypeProps) {
   return (
     <div className={styles.inlineAddForm}>
       <Input label="New drug name" value={value} onChange={onChange} />
+      <Select
+        label="Molecule (optional)"
+        value={molecule}
+        onChange={onMoleculeChange}
+        options={moleculeOptions}
+        placeholder="Select molecule to filter library drugs"
+      />
+      <Select
+        label="Link to library drug (optional)"
+        value={linkedDrugId}
+        onChange={onLinkedDrugChange}
+        options={linkedDrugOptions}
+        placeholder={molecule ? "Select library drug" : "Select molecule first"}
+        disabled={!molecule}
+      />
       <div className={styles.inlineActions}>
         <Button
           type="button"
@@ -486,4 +621,97 @@ function toDateTimeLocalString(date: Date): string {
   const hours = String(date.getHours()).padStart(2, "0");
   const minutes = String(date.getMinutes()).padStart(2, "0");
   return `${year}-${month}-${day}T${hours}:${minutes}`;
+}
+
+async function setDrugLinkForType(typeId: string, drugId: string): Promise<void> {
+  const links = (await getSetting<Record<string, string>>(MED_TYPE_DRUG_LINKS_KEY)) ?? {};
+  const nextLinks = {
+    ...links,
+    [typeId]: drugId,
+  };
+  await setSetting<Record<string, string>>(MED_TYPE_DRUG_LINKS_KEY, nextLinks);
+}
+
+function shouldDefaultWithFood(drug?: Drug): boolean {
+  return drug?.id === "medikinet_xl";
+}
+
+function normalizeDrugIdentifier(value: string): string {
+  return value.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_");
+}
+
+function buildDoseEvent(time: number, doseMg: number, withFood: boolean): DoseEvent | undefined {
+  if (!Number.isFinite(time) || !Number.isFinite(doseMg) || doseMg <= 0) {
+    return undefined;
+  }
+
+  return {
+    time,
+    doseMg,
+    withFood,
+  };
+}
+
+async function computeLinkedReferencePeak(
+  linkedDrug: Drug,
+  doseEvent: DoseEvent,
+): Promise<number | undefined> {
+  const existingEntries = await db.entries.where("type").equals("medication").toArray();
+  const existingDoses = existingEntries
+    .filter((entry) => !entry.deletedAt)
+    .map((entry) => toLinkedDoseEvent(entry.data, entry.occurredAt, linkedDrug.id))
+    .filter((event): event is DoseEvent => Boolean(event));
+  return computeReferencePeak([...existingDoses, doseEvent], linkedDrug, doseEvent.time);
+}
+
+function toLinkedDoseEvent(
+  rawData: Record<string, unknown>,
+  occurredAt: number,
+  linkedDrugId: string,
+): DoseEvent | undefined {
+  if (rawData.drugId !== linkedDrugId) {
+    return undefined;
+  }
+
+  const rawDose = rawData.dose;
+  const doseMg =
+    typeof rawDose === "number"
+      ? rawDose
+      : typeof rawDose === "string"
+        ? Number.parseFloat(rawDose)
+        : NaN;
+
+  if (!Number.isFinite(doseMg) || doseMg <= 0 || !Number.isFinite(occurredAt)) {
+    return undefined;
+  }
+
+  return {
+    time: occurredAt,
+    doseMg,
+    withFood: rawData.withFood === true,
+  };
+}
+
+function formatMoleculeLabel(molecule: string): string {
+  return molecule
+    .split("_")
+    .map((part) => `${part.slice(0, 1).toUpperCase()}${part.slice(1)}`)
+    .join(" ");
+}
+
+function formatReleaseTypeLabel(releaseType: string): string {
+  return releaseType
+    .split("_")
+    .map((part) => part.toUpperCase())
+    .join(" ");
+}
+
+async function getLinkedDrugId(typeId: string, typeName: string): Promise<string | undefined> {
+  const links = await getSetting<Record<string, string>>(MED_TYPE_DRUG_LINKS_KEY);
+  const linkedDrugId = links?.[typeId];
+  if (linkedDrugId) {
+    return linkedDrugId;
+  }
+
+  return getDrugById(normalizeDrugIdentifier(typeName))?.id;
 }

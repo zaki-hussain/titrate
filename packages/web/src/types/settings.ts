@@ -20,6 +20,7 @@ export interface Settings {
   theme?: ThemeMode;
   lastMedication?: LastMedicationSetting;
   lastSyncTimestamp?: number;
+  medTypeDrugLinks?: Record<string, string>;
   dateOfBirth?: string;
   sex?: "male" | "female" | "other";
   heightUnit?: HeightUnit;
