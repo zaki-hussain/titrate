@@ -11,6 +11,10 @@ import {
   useVisibilityGuard,
 } from "@/features/cognitive-tests/testUtils";
 import {
+  NBackTest,
+  type NBackResultPayload,
+} from "@/features/cognitive-tests/NBackTest";
+import {
   ReactionTimeTest,
   type ReactionTimeResultPayload,
 } from "@/features/cognitive-tests/ReactionTimeTest";
@@ -55,6 +59,18 @@ export function CognitiveTestRunnerPage() {
 
   const onReactionTimeComplete = useCallback(
     async (payload: ReactionTimeResultPayload) => {
+      await saveCognitiveTestResult({
+        ...payload,
+        durationMs: timer.elapsedMs(),
+        interrupted: visibilityGuard.interrupted,
+      });
+      transitionToCompleted();
+    },
+    [timer, transitionToCompleted, visibilityGuard.interrupted],
+  );
+
+  const onNBackComplete = useCallback(
+    async (payload: NBackResultPayload) => {
       await saveCognitiveTestResult({
         ...payload,
         durationMs: timer.elapsedMs(),
@@ -156,6 +172,10 @@ export function CognitiveTestRunnerPage() {
               paused={visibilityGuard.paused}
               onComplete={onReactionTimeComplete}
             />
+          </Card>
+        ) : testType === "n_back" ? (
+          <Card className={styles.infoCard}>
+            <NBackTest paused={visibilityGuard.paused} onComplete={onNBackComplete} />
           </Card>
         ) : (
           <Card className={styles.infoCard}>
