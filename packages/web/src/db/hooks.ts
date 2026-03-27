@@ -37,7 +37,14 @@ export function useEntries(type?: string, from?: number, to?: number): Entry[] {
 }
 
 export function useEntry(id: string): Entry | undefined {
-  return useLiveQuery(async () => db.entries.get(id), [id]);
+  return useLiveQuery(async () => {
+    const entry = await db.entries.get(id);
+    if (!entry || entry.deletedAt) {
+      return undefined;
+    }
+
+    return entry;
+  }, [id]);
 }
 
 export function useMedCatalogTypes(): MedicationCatalogType[] {

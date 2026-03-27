@@ -34,46 +34,41 @@ export function Select({
   const addNewOptionValue = "__add_new_option__";
 
   return (
-    <div className={styles.container}>
+    <div className={styles.field}>
       <label className={styles.label} htmlFor={selectId}>
         {label}
       </label>
-      <div className={styles.wrapper}>
-        <select
-          id={selectId}
-          className={`${styles.select}${error ? ` ${styles.error}` : ""}`}
-          value={value}
-          onChange={(event) => {
-            const nextValue = event.target.value;
-            if (nextValue === addNewOptionValue) {
-              onAddNew?.();
-              return;
-            }
-            onChange(nextValue);
-          }}
-          required={required}
-          disabled={disabled}
-          aria-invalid={Boolean(error)}
-          aria-describedby={error ? errorId : undefined}
-        >
-          {placeholder ? (
-            <option value="" disabled>
-              {placeholder}
-            </option>
-          ) : null}
-          {options.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-          {onAddNew ? <option value={addNewOptionValue}>+ Add new</option> : null}
-        </select>
-        <span className={styles.caret} aria-hidden="true">
-          ▼
-        </span>
-      </div>
+      <select
+        id={selectId}
+        className={`${styles.select}${error ? ` ${styles.selectError}` : ""}`}
+        value={value}
+        onChange={(event) => {
+          const nextValue = event.target.value;
+          if (nextValue === addNewOptionValue) {
+            onAddNew?.();
+            return;
+          }
+          onChange(nextValue);
+        }}
+        required={required}
+        disabled={disabled}
+        aria-invalid={Boolean(error)}
+        aria-describedby={error ? errorId : undefined}
+      >
+        {placeholder ? (
+          <option value="" disabled>
+            {placeholder}
+          </option>
+        ) : null}
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+        {onAddNew ? <option value={addNewOptionValue}>+ Add new</option> : null}
+      </select>
       {error ? (
-        <p id={errorId} className={styles.message} role="alert">
+        <p id={errorId} className={styles.error} role="alert">
           {error}
         </p>
       ) : null}
