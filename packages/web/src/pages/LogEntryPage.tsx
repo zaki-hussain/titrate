@@ -1,7 +1,9 @@
 import { useMemo, useState } from "react";
 import { Pill, HeartPulse, Scale } from "lucide-react";
 import { Card } from "@/components/Card/Card";
+import { BloodPressureForm } from "@/features/blood-pressure/BloodPressureForm";
 import { MedicationForm } from "@/features/medications/MedicationForm";
+import { WeightForm } from "@/features/weight/WeightForm";
 import styles from "@/pages/LogEntryPage.module.css";
 
 type LogMetricType = "medication" | "blood-pressure" | "weight";
@@ -61,20 +63,8 @@ export function LogEntryPage() {
 
       <section className={styles.formPanel} aria-label={`${selectedMetricLabel} form`}>
         {selectedMetric === "medication" ? <MedicationForm /> : null}
-        {selectedMetric === "blood-pressure" ? (
-          <Card className={styles.placeholderCard}>
-            <h3 className={styles.placeholderTitle}>Blood Pressure form coming next</h3>
-            <p className={styles.placeholderText}>
-              This form is implemented in Task 10.
-            </p>
-          </Card>
-        ) : null}
-        {selectedMetric === "weight" ? (
-          <Card className={styles.placeholderCard}>
-            <h3 className={styles.placeholderTitle}>Weight form coming next</h3>
-            <p className={styles.placeholderText}>This form is implemented in Task 10.</p>
-          </Card>
-        ) : null}
+        {selectedMetric === "blood-pressure" ? <BloodPressureForm /> : null}
+        {selectedMetric === "weight" ? <WeightForm /> : null}
       </section>
     </section>
   );
