@@ -1,0 +1,5 @@
+.container {
+  width: 100%;
+  height: calc(var(--space-16) * 4);
+  min-height: calc(var(--size-touch-target) * 5);
+}

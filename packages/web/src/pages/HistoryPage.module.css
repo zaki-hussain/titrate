@@ -11,6 +11,12 @@
   gap: var(--space-3);
 }
 
+.filterButtonContent {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
 .title {
   font-size: var(--font-size-xl);
   font-weight: var(--font-weight-bold);
@@ -66,5 +72,54 @@
   color: var(--color-text-secondary);
   font-size: var(--font-size-sm);
   line-height: var(--line-height-normal);
+}
+
+.filterOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background-color: var(--color-overlay);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: var(--space-4);
+}
+
+.filterPanel {
+  width: min(100%, 28rem);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  border-color: var(--color-border);
+  background-color: var(--color-bg-secondary);
+}
+
+.filterTitle {
+  color: var(--color-text-primary);
+  font-size: var(--font-size-lg);
+  line-height: var(--line-height-tight);
+  font-weight: var(--font-weight-medium);
+}
+
+.filterOptions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.filterOption {
+  min-height: var(--size-touch-target);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--color-text-primary);
+  font-size: var(--font-size-base);
+  line-height: var(--line-height-normal);
+}
+
+.filterCheckbox {
+  width: var(--space-4);
+  height: var(--space-4);
+  accent-color: var(--color-accent);
 }
 

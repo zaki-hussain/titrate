@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { HeartPulse, Pill, Plus, Scale, type LucideIcon } from "lucide-react";
 import { EntryCard } from "@/components/EntryCard/EntryCard";
 import { Card } from "@/components/Card/Card";
 import { useEntries } from "@/db/hooks";
@@ -11,29 +12,40 @@ export function DashboardPage() {
   const entries = useEntries();
   const todayEntries = entries.filter((entry) => isToday(entry.occurredAt));
   const recentEntries = todayEntries.slice(0, MAX_RECENT_ENTRIES);
+  const medicationCount = todayEntries.filter(
+    (entry) => entry.type === "medication",
+  ).length;
 
   return (
     <section className={styles.page}>
       <header className={styles.header}>
         <h2 className={styles.title}>Today</h2>
-        <p className={styles.subtitle}>{formatDateLabel(new Date())}</p>
+        <p className={styles.subtitle}>Today · {formatDateLabel(new Date())}</p>
       </header>
 
       <div className={styles.summaryGrid}>
-        <SummaryStatCard
+        <SummaryLinkCard
+          icon={Pill}
           label="Medications"
-          value={String(todayEntries.filter((entry) => entry.type === "medication").length)}
+          value={String(medicationCount)}
+          detail="logged today"
+          to="/log?type=medication"
         />
-        <SummaryStatCard
+        <SummaryLinkCard
+          icon={HeartPulse}
           label="Blood Pressure"
           value={formatLatestBloodPressure(todayEntries)}
+          detail="latest today"
+          to="/log?type=blood-pressure"
         />
-        <SummaryStatCard label="Weight" value={formatLatestWeight(todayEntries)} />
-        <Card className={styles.addCard}>
-          <Link to="/log" className={styles.addLink}>
-            + Add entry
-          </Link>
-        </Card>
+        <SummaryLinkCard
+          icon={Scale}
+          label="Weight"
+          value={formatLatestWeight(todayEntries)}
+          detail="latest today"
+          to="/log?type=weight"
+        />
+        <SummaryLinkCard icon={Plus} label="+ Add entry" value="" detail="" to="/log" accent />
       </div>
 
       <section className={styles.section}>
@@ -55,16 +67,33 @@ export function DashboardPage() {
 }
 
 interface SummaryStatCardProps {
+  icon: LucideIcon;
   label: string;
   value: string;
+  detail: string;
+  to: string;
+  accent?: boolean;
 }
 
-function SummaryStatCard({ label, value }: SummaryStatCardProps) {
+function SummaryLinkCard({
+  icon: Icon,
+  label,
+  value,
+  detail,
+  to,
+  accent = false,
+}: SummaryStatCardProps) {
   return (
-    <Card className={styles.statCard}>
-      <p className={styles.statValue}>{value}</p>
-      <p className={styles.statLabel}>{label}</p>
-    </Card>
+    <Link to={to} className={styles.summaryLink}>
+      <Card className={`${styles.statCard} ${accent ? styles.addCard : ""}`}>
+        <div className={styles.statHeader}>
+          <Icon className={styles.statIcon} aria-hidden="true" />
+          <p className={styles.statLabel}>{label}</p>
+        </div>
+        {value ? <p className={styles.statValue}>{value}</p> : null}
+        {detail ? <p className={styles.statDetail}>{detail}</p> : null}
+      </Card>
+    </Link>
   );
 }
 

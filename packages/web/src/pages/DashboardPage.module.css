@@ -29,10 +29,32 @@
   gap: var(--space-3);
 }
 
+.summaryLink {
+  display: block;
+  text-decoration: none;
+}
+
+.summaryLink:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-accent);
+  outline-offset: var(--focus-ring-offset);
+  border-radius: var(--radius-md);
+}
+
 .statCard {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+  min-height: calc(var(--size-touch-target) * 2);
+}
+
+.statHeader {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.statIcon {
+  color: var(--color-accent);
 }
 
 .statLabel {
@@ -48,25 +70,15 @@
   font-weight: var(--font-weight-medium);
 }
 
+.statDetail {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
+}
+
 .addCard {
   background-color: var(--color-accent-muted);
   border-color: var(--color-accent);
-}
-
-.addLink {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: var(--size-touch-target);
-  color: var(--color-accent);
-  text-decoration: none;
-  font-size: var(--font-size-base);
-  font-weight: var(--font-weight-medium);
-}
-
-.addLink:focus-visible {
-  outline: var(--focus-ring-width) solid var(--color-accent);
-  outline-offset: var(--focus-ring-offset);
 }
 
 .section {
