@@ -22,6 +22,10 @@ import {
   TrailMakingTest,
   type TrailMakingResultPayload,
 } from "@/features/cognitive-tests/TrailMakingTest";
+import {
+  DigitSpanTest,
+  type DigitSpanResultPayload,
+} from "@/features/cognitive-tests/DigitSpanTest";
 import styles from "@/features/cognitive-tests/CognitiveTestRunnerPage.module.css";
 
 const SUPPORTED_TEST_TYPES = [
@@ -97,6 +101,21 @@ export function CognitiveTestRunnerPage() {
       transitionToCompleted();
     },
     [transitionToCompleted, visibilityGuard.interrupted],
+  );
+
+  const onDigitSpanComplete = useCallback(
+    async (payload: DigitSpanResultPayload) => {
+      const durationMs = timer.elapsedMs();
+      for (const modeResult of payload.results) {
+        await saveCognitiveTestResult({
+          ...modeResult,
+          durationMs,
+          interrupted: visibilityGuard.interrupted,
+        });
+      }
+      transitionToCompleted();
+    },
+    [timer, transitionToCompleted, visibilityGuard.interrupted],
   );
 
   if (!testType) {
@@ -200,6 +219,13 @@ export function CognitiveTestRunnerPage() {
             <TrailMakingTest
               paused={visibilityGuard.paused}
               onComplete={onTrailMakingComplete}
+            />
+          </Card>
+        ) : testType === "digit_span" ? (
+          <Card className={styles.infoCard}>
+            <DigitSpanTest
+              paused={visibilityGuard.paused}
+              onComplete={onDigitSpanComplete}
             />
           </Card>
         ) : (
