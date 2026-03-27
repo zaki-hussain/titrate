@@ -1,5 +1,6 @@
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { Layout } from "@/components/Layout/Layout";
+import { MedicationCatalog } from "@/features/medications/MedicationCatalog";
 import { DashboardPage } from "@/pages/DashboardPage";
 import { HistoryPage } from "@/pages/HistoryPage";
 import { LogEntryPage } from "@/pages/LogEntryPage";
@@ -16,6 +17,7 @@ export default function App() {
           <Route path="/history" element={<HistoryPage />} />
           <Route path="/trends" element={<TrendsPage />} />
           <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/settings/medications" element={<MedicationCatalog />} />
         </Routes>
       </Layout>
     </BrowserRouter>
