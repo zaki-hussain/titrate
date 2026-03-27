@@ -10,6 +10,8 @@ import { deleteEntry, updateEntry } from "@/db/operations";
 import type {
   BloodPressureArm,
   BloodPressurePosition,
+  HeightSource,
+  HeightUnit,
   MedicationDoseUnit,
   WeightUnit,
 } from "@/types/metrics";
@@ -31,6 +33,17 @@ const BP_POSITION_OPTIONS = [
 const WEIGHT_UNIT_OPTIONS = [
   { value: "kg", label: "kg" },
   { value: "lbs", label: "lbs" },
+];
+
+const HEIGHT_UNIT_OPTIONS = [
+  { value: "cm", label: "cm" },
+  { value: "ft_in", label: "ft+in" },
+];
+
+const HEIGHT_SOURCE_OPTIONS = [
+  { value: "manual", label: "Manual" },
+  { value: "api", label: "API" },
+  { value: "device", label: "Device" },
 ];
 
 interface MedicationEditState {
@@ -59,10 +72,26 @@ interface WeightEditState {
   notes: string;
 }
 
+interface HeightEditState {
+  value: string;
+  unit: HeightUnit;
+  source: HeightSource;
+  occurredAt: string;
+  notes: string;
+}
+
+interface NoteEditState {
+  text: string;
+  tags: string;
+  occurredAt: string;
+}
+
 type EditState =
   | { kind: "medication"; value: MedicationEditState }
   | { kind: "blood-pressure"; value: BloodPressureEditState }
-  | { kind: "weight"; value: WeightEditState };
+  | { kind: "weight"; value: WeightEditState }
+  | { kind: "height"; value: HeightEditState }
+  | { kind: "note"; value: NoteEditState };
 
 export function EntryDetailPage() {
   const navigate = useNavigate();
@@ -133,6 +162,28 @@ export function EntryDetailPage() {
           notes: typeof record.notes === "string" ? record.notes : "",
         },
       });
+    } else if (entry.type === "height") {
+      const record = entry.data as Record<string, unknown>;
+      setEditState({
+        kind: "height",
+        value: {
+          value: typeof record.value === "number" ? String(record.value) : "",
+          unit: isHeightUnit(record.unit) ? record.unit : "cm",
+          source: isHeightSource(record.source) ? record.source : "manual",
+          occurredAt: toDateTimeLocalString(new Date(entry.occurredAt)),
+          notes: typeof record.notes === "string" ? record.notes : "",
+        },
+      });
+    } else if (entry.type === "note") {
+      const record = entry.data as Record<string, unknown>;
+      setEditState({
+        kind: "note",
+        value: {
+          text: typeof record.text === "string" ? record.text : "",
+          tags: joinTags(record.tags),
+          occurredAt: toDateTimeLocalString(new Date(entry.occurredAt)),
+        },
+      });
     } else {
       return;
     }
@@ -199,7 +250,7 @@ export function EntryDetailPage() {
             notes: editState.value.notes.trim() || undefined,
           },
         });
-      } else {
+      } else if (editState.kind === "weight") {
         const value = Number.parseFloat(editState.value.value);
         if (!Number.isFinite(value) || value <= 0) {
           return;
@@ -211,6 +262,35 @@ export function EntryDetailPage() {
             value,
             unit: editState.value.unit,
             notes: editState.value.notes.trim() || undefined,
+          },
+        });
+      } else if (editState.kind === "height") {
+        const value = Number.parseFloat(editState.value.value);
+        if (!Number.isFinite(value) || value <= 0) {
+          return;
+        }
+
+        await updateEntry(entry.id, {
+          occurredAt: occurredAtTimestamp,
+          data: {
+            value,
+            unit: editState.value.unit,
+            source: editState.value.source,
+            notes: editState.value.notes.trim() || undefined,
+          },
+        });
+      } else {
+        const text = editState.value.text.trim();
+        if (!text) {
+          return;
+        }
+
+        const tags = parseTags(editState.value.tags);
+        await updateEntry(entry.id, {
+          occurredAt: occurredAtTimestamp,
+          data: {
+            text,
+            tags: tags.length > 0 ? tags : undefined,
           },
         });
       }
@@ -286,6 +366,18 @@ export function EntryDetailPage() {
             <WeightEditFields
               value={editState.value}
               onChange={(value) => setEditState({ kind: "weight", value })}
+            />
+          ) : null}
+          {editState?.kind === "height" ? (
+            <HeightEditFields
+              value={editState.value}
+              onChange={(value) => setEditState({ kind: "height", value })}
+            />
+          ) : null}
+          {editState?.kind === "note" ? (
+            <NoteEditFields
+              value={editState.value}
+              onChange={(value) => setEditState({ kind: "note", value })}
             />
           ) : null}
           <div className={styles.actions}>
@@ -371,6 +463,47 @@ function renderReadOnlyFields(entry: {
     return (
       <div className={styles.fields}>
         <h3 className={styles.metricHeading}>Weight</h3>
+        {rows.map(([label, value]) => (
+          <div key={label} className={styles.row}>
+            <span className={styles.rowLabel}>{label}</span>
+            <span className={styles.rowValue}>{value || "—"}</span>
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  if (entry.type === "height") {
+    const record = entry.data;
+    const rows = [
+      ["Height", `${getDisplayValue(record.value)} ${getString(record.unit) || ""}`.trim()],
+      ["Source", getString(record.source) || "—"],
+      ["Notes", getString(record.notes) || "—"],
+    ];
+    return (
+      <div className={styles.fields}>
+        <h3 className={styles.metricHeading}>Height</h3>
+        {rows.map(([label, value]) => (
+          <div key={label} className={styles.row}>
+            <span className={styles.rowLabel}>{label}</span>
+            <span className={styles.rowValue}>{value || "—"}</span>
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  if (entry.type === "note") {
+    const record = entry.data;
+    const text = getString(record.text);
+    const tags = joinTags(record.tags);
+    const rows = [
+      ["Text", text || "—"],
+      ["Tags", tags || "—"],
+    ];
+    return (
+      <div className={styles.fields}>
+        <h3 className={styles.metricHeading}>Note</h3>
         {rows.map(([label, value]) => (
           <div key={label} className={styles.row}>
             <span className={styles.rowLabel}>{label}</span>
@@ -577,6 +710,99 @@ function WeightEditFields({ value, onChange }: WeightEditFieldsProps) {
   );
 }
 
+interface HeightEditFieldsProps {
+  value: HeightEditState;
+  onChange: (value: HeightEditState) => void;
+}
+
+function HeightEditFields({ value, onChange }: HeightEditFieldsProps) {
+  return (
+    <div className={styles.formFields}>
+      <Input
+        label="Height"
+        type="number"
+        value={value.value}
+        onChange={(next) => onChange({ ...value, value: next })}
+        min={0}
+        step={0.01}
+      />
+      <Select
+        label="Unit"
+        value={value.unit}
+        onChange={(next) => {
+          if (isHeightUnit(next)) {
+            onChange({ ...value, unit: next });
+          }
+        }}
+        options={HEIGHT_UNIT_OPTIONS}
+      />
+      <Select
+        label="Source"
+        value={value.source}
+        onChange={(next) => {
+          if (isHeightSource(next)) {
+            onChange({ ...value, source: next });
+          }
+        }}
+        options={HEIGHT_SOURCE_OPTIONS}
+      />
+      <Input
+        label="Time"
+        type="datetime-local"
+        value={value.occurredAt}
+        onChange={(next) => onChange({ ...value, occurredAt: next })}
+      />
+      <div className={styles.notesField}>
+        <label className={styles.notesLabel} htmlFor="edit-height-notes">
+          Notes
+        </label>
+        <textarea
+          id="edit-height-notes"
+          className={styles.notesInput}
+          value={value.notes}
+          onChange={(event) => onChange({ ...value, notes: event.target.value })}
+          rows={3}
+        />
+      </div>
+    </div>
+  );
+}
+
+interface NoteEditFieldsProps {
+  value: NoteEditState;
+  onChange: (value: NoteEditState) => void;
+}
+
+function NoteEditFields({ value, onChange }: NoteEditFieldsProps) {
+  return (
+    <div className={styles.formFields}>
+      <div className={styles.notesField}>
+        <label className={styles.notesLabel} htmlFor="edit-note-text">
+          Text
+        </label>
+        <textarea
+          id="edit-note-text"
+          className={styles.notesInput}
+          value={value.text}
+          onChange={(event) => onChange({ ...value, text: event.target.value })}
+          rows={4}
+        />
+      </div>
+      <Input
+        label="Tags (comma-separated)"
+        value={value.tags}
+        onChange={(next) => onChange({ ...value, tags: next })}
+      />
+      <Input
+        label="Time"
+        type="datetime-local"
+        value={value.occurredAt}
+        onChange={(next) => onChange({ ...value, occurredAt: next })}
+      />
+    </div>
+  );
+}
+
 function formatDateTime(timestamp: number): string {
   return new Intl.DateTimeFormat(undefined, {
     dateStyle: "medium",
@@ -635,6 +861,16 @@ function buildDeleteSummary(entry: { type: string; data: Record<string, unknown>
     const unit = getString(entry.data.unit);
     return `Weight: ${value}${unit ? ` ${unit}` : ""} · ${time}. This cannot be undone.`;
   }
+  if (entry.type === "height") {
+    const value = getDisplayValue(entry.data.value);
+    const unit = getString(entry.data.unit);
+    return `Height: ${value}${unit ? ` ${unit}` : ""} · ${time}. This cannot be undone.`;
+  }
+  if (entry.type === "note") {
+    const text = getString(entry.data.text);
+    const excerpt = text.length > 50 ? `${text.slice(0, 50)}...` : text;
+    return `Note: ${excerpt || "Untitled note"} · ${time}. This cannot be undone.`;
+  }
   return `Delete this entry from ${time}? This cannot be undone.`;
 }
 
@@ -655,4 +891,30 @@ function isBloodPressurePosition(value: unknown): value is BloodPressurePosition
 
 function isWeightUnit(value: unknown): value is WeightUnit {
   return value === "kg" || value === "lbs";
+}
+
+function isHeightUnit(value: unknown): value is HeightUnit {
+  return value === "cm" || value === "ft_in";
+}
+
+function isHeightSource(value: unknown): value is HeightSource {
+  return value === "manual" || value === "api" || value === "device";
+}
+
+function parseTags(rawTags: string): string[] {
+  return rawTags
+    .split(",")
+    .map((tag) => tag.trim())
+    .filter((tag) => tag.length > 0);
+}
+
+function joinTags(rawTags: unknown): string {
+  if (!Array.isArray(rawTags)) {
+    return "";
+  }
+  const tags = rawTags
+    .filter((tag): tag is string => typeof tag === "string")
+    .map((tag) => tag.trim())
+    .filter((tag) => tag.length > 0);
+  return tags.join(", ");
 }

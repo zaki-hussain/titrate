@@ -13,6 +13,9 @@ const TYPE_LABELS: Record<string, string> = {
   medication: "Medication",
   "blood-pressure": "Blood Pressure",
   weight: "Weight",
+  height: "Height",
+  meal: "Meal",
+  note: "Note",
 };
 
 export function HistoryPage() {
@@ -107,7 +110,12 @@ export function HistoryPage() {
                 <h3 className={styles.groupTitle}>{group.label}</h3>
                 <div className={styles.groupEntries}>
                   {group.entries.map((entry) => (
-                    <EntryCard key={entry.id} entry={entry} />
+                    <div
+                      key={entry.id}
+                      className={entry.type === "note" ? styles.noteEntry : undefined}
+                    >
+                      <EntryCard entry={entry} />
+                    </div>
                   ))}
                 </div>
               </section>

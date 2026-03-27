@@ -1,5 +1,12 @@
 import { Link } from "react-router-dom";
-import { HeartPulse, Pill, Scale } from "lucide-react";
+import {
+  HeartPulse,
+  Pill,
+  Ruler,
+  Scale,
+  StickyNote,
+  UtensilsCrossed,
+} from "lucide-react";
 import type { Entry } from "@/types/metrics";
 import styles from "@/components/EntryCard/EntryCard.module.css";
 
@@ -30,6 +37,7 @@ function describeEntry(entry: Entry): {
   Icon: typeof Pill;
   primary: string;
   secondary: string;
+  tags?: string[];
 } {
   const data = toRecord(entry.data);
   if (entry.type === "medication") {
@@ -72,6 +80,40 @@ function describeEntry(entry: Entry): {
     };
   }
 
+  if (entry.type === "height") {
+    const value = asNumber(data.value);
+    const unit = asString(data.unit);
+    const source = asString(data.source);
+    return {
+      Icon: Ruler,
+      primary: typeof value === "number" && unit ? `${value} ${unit}` : "Height",
+      secondary: source ? `Source: ${source}` : "Height entry",
+    };
+  }
+
+  if (entry.type === "meal") {
+    const name = asString(data.name) ?? "Meal";
+    const calories = asNumber(data.calories);
+    return {
+      Icon: UtensilsCrossed,
+      primary: name,
+      secondary:
+        typeof calories === "number" ? `${Math.round(calories)} kcal logged` : "Meal entry",
+    };
+  }
+
+  if (entry.type === "note") {
+    const text = asString(data.text) ?? "";
+    const tags = asStringArray(data.tags);
+    const excerpt = text.length > 50 ? `${text.slice(0, 50)}...` : text;
+    return {
+      Icon: StickyNote,
+      primary: excerpt || "Note",
+      secondary: "Note entry",
+      tags,
+    };
+  }
+
   return {
     Icon: Pill,
     primary: entry.type,
@@ -96,6 +138,14 @@ function asNumber(value: unknown): number | undefined {
     return Number.isFinite(parsed) ? parsed : undefined;
   }
   return undefined;
+}
+
+function asStringArray(value: unknown): string[] | undefined {
+  if (!Array.isArray(value)) {
+    return undefined;
+  }
+  const tags = value.filter((item): item is string => typeof item === "string" && item.trim().length > 0);
+  return tags.length > 0 ? tags : undefined;
 }
 
 function formatTime(timestamp: number): string {
