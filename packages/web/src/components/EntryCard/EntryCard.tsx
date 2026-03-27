@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import {
+  Brain,
   HeartPulse,
   Pill,
   Ruler,
@@ -37,7 +38,6 @@ function describeEntry(entry: Entry): {
   Icon: typeof Pill;
   primary: string;
   secondary: string;
-  tags?: string[];
 } {
   const data = toRecord(entry.data);
   if (entry.type === "medication") {
@@ -104,13 +104,75 @@ function describeEntry(entry: Entry): {
 
   if (entry.type === "note") {
     const text = asString(data.text) ?? "";
-    const tags = asStringArray(data.tags);
     const excerpt = text.length > 50 ? `${text.slice(0, 50)}...` : text;
     return {
       Icon: StickyNote,
       primary: excerpt || "Note",
       secondary: "Note entry",
-      tags,
+    };
+  }
+
+  if (entry.type === "cognitive-test") {
+    const testType = asString(data.testType);
+    if (testType === "n_back") {
+      const dPrime = asNumber(data.dPrime);
+      const accuracy = asNumber(data.accuracy);
+      const accuracyPercent =
+        typeof accuracy === "number" ? `${Math.round(accuracy * 100)}%` : "—";
+      return {
+        Icon: Brain,
+        primary: "N-Back",
+        secondary:
+          typeof dPrime === "number"
+            ? `d' = ${dPrime.toFixed(2)} · ${accuracyPercent}`
+            : `d' = — · ${accuracyPercent}`,
+      };
+    }
+
+    if (testType === "reaction_time") {
+      const medianRt = asNumber(data.medianRtMs);
+      const cv = asNumber(data.cv);
+      return {
+        Icon: Brain,
+        primary: "Reaction Time",
+        secondary:
+          typeof medianRt === "number"
+            ? `${Math.round(medianRt)} ms · CV ${typeof cv === "number" ? cv.toFixed(2) : "—"}`
+            : "Reaction time result",
+      };
+    }
+
+    if (testType === "trail_making") {
+      const part = asString(data.part);
+      const completionTimeMs = asNumber(data.completionTimeMs);
+      const seconds =
+        typeof completionTimeMs === "number"
+          ? `${(completionTimeMs / 1000).toFixed(1)}s`
+          : "—";
+      return {
+        Icon: Brain,
+        primary: "Trail Making",
+        secondary: `Part ${part ?? "?"} · ${seconds}`,
+      };
+    }
+
+    if (testType === "digit_span") {
+      const mode = asString(data.mode);
+      const maxSpan = asNumber(data.maxSpan);
+      return {
+        Icon: Brain,
+        primary: "Digit Span",
+        secondary:
+          typeof maxSpan === "number"
+            ? `${capitalize(mode ?? "mode")} · max span ${maxSpan}`
+            : "Digit span result",
+      };
+    }
+
+    return {
+      Icon: Brain,
+      primary: "Cognitive Test",
+      secondary: "Test result entry",
     };
   }
 
@@ -140,12 +202,8 @@ function asNumber(value: unknown): number | undefined {
   return undefined;
 }
 
-function asStringArray(value: unknown): string[] | undefined {
-  if (!Array.isArray(value)) {
-    return undefined;
-  }
-  const tags = value.filter((item): item is string => typeof item === "string" && item.trim().length > 0);
-  return tags.length > 0 ? tags : undefined;
+function capitalize(value: string): string {
+  return value.length > 0 ? `${value[0]!.toUpperCase()}${value.slice(1)}` : value;
 }
 
 function formatTime(timestamp: number): string {

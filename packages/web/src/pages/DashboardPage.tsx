@@ -1,5 +1,12 @@
 import { Link } from "react-router-dom";
-import { HeartPulse, Pill, Plus, Scale, type LucideIcon } from "lucide-react";
+import {
+  Brain,
+  HeartPulse,
+  Pill,
+  Plus,
+  Scale,
+  type LucideIcon,
+} from "lucide-react";
 import { EntryCard } from "@/components/EntryCard/EntryCard";
 import { Card } from "@/components/Card/Card";
 import { useCustomDrugs, useEntries } from "@/db/hooks";
@@ -21,6 +28,9 @@ export function DashboardPage() {
   const recentEntries = todayEntries.slice(0, MAX_RECENT_ENTRIES);
   const medicationCount = todayEntries.filter(
     (entry) => entry.type === "medication",
+  ).length;
+  const cognitiveTestCount = todayEntries.filter(
+    (entry) => entry.type === "cognitive-test",
   ).length;
   const latestDrugProfile = resolveLatestTodayDrugProfile(todayEntries, availableDrugs);
   const pkDoses = latestDrugProfile
@@ -58,6 +68,15 @@ export function DashboardPage() {
           to="/log?type=weight"
         />
         <SummaryLinkCard icon={Plus} label="+ Add entry" value="" detail="" to="/log" accent />
+        {cognitiveTestCount > 0 ? (
+          <SummaryLinkCard
+            icon={Brain}
+            label="Cognitive Tests"
+            value={String(cognitiveTestCount)}
+            detail="completed today"
+            to="/tests"
+          />
+        ) : null}
       </div>
 
       {shouldShowPkChart && latestDrugProfile ? (

@@ -1,21 +1,38 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import {
+  CartesianGrid,
+  ComposedChart,
+  Legend,
+  Line,
+  LineChart,
+  ReferenceArea,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 import { Card } from "@/components/Card/Card";
 import { Select } from "@/components/Select/Select";
-import {
-  BloodPressureTrendChart,
-  MedicationAdherenceChart,
-  WeightTrendChart,
-} from "@/components/Chart/Chart";
+import { BloodPressureTrendChart, WeightTrendChart } from "@/components/Chart/Chart";
 import { useEntries } from "@/db/hooks";
 import type { Entry } from "@/types/metrics";
 import styles from "@/pages/TrendsPage.module.css";
 
-type TrendsMetricType = "blood-pressure" | "weight";
+type TrendsMetricType = "blood-pressure" | "weight" | "cognitive-tests";
+type CognitiveTrendType = "reaction_time" | "n_back" | "trail_making" | "digit_span";
 type RangeOption = "7d" | "30d" | "90d" | "all";
 
 const METRIC_OPTIONS = [
   { value: "blood-pressure", label: "Blood Pressure" },
   { value: "weight", label: "Weight" },
+  { value: "cognitive-tests", label: "Cognitive Tests" },
+];
+
+const COGNITIVE_TEST_OPTIONS = [
+  { value: "reaction_time", label: "Reaction Time" },
+  { value: "n_back", label: "N-Back" },
+  { value: "trail_making", label: "Trail Making" },
+  { value: "digit_span", label: "Digit Span" },
 ];
 
 const RANGE_OPTIONS = [
@@ -28,6 +45,7 @@ const RANGE_OPTIONS = [
 export function TrendsPage() {
   const entries = useEntries();
   const [metricType, setMetricType] = useState<TrendsMetricType>("blood-pressure");
+  const [cognitiveType, setCognitiveType] = useState<CognitiveTrendType>("reaction_time");
   const [range, setRange] = useState<RangeOption>("30d");
   const now = Date.now();
   const from = rangeStart(range, now);
@@ -46,29 +64,45 @@ export function TrendsPage() {
     [entries, from, now],
   );
 
+  useEffect(() => {
+    if (metricType !== "cognitive-tests" && cognitiveType !== "reaction_time") {
+      setCognitiveType("reaction_time");
+    }
+  }, [cognitiveType, metricType]);
+
   const bpData = useMemo(() => buildBloodPressureSeries(inRangeEntries), [inRangeEntries]);
   const weightData = useMemo(() => buildWeightSeries(inRangeEntries), [inRangeEntries]);
-  const medicationData = useMemo(
-    () => buildMedicationSeries(inRangeEntries, from, now),
-    [inRangeEntries, from, now],
+  const cognitiveData = useMemo(() => buildCognitiveSeries(inRangeEntries), [inRangeEntries]);
+
+  const stats = useMemo(
+    () => buildMetricStats(metricType, cognitiveType, bpData, weightData, cognitiveData),
+    [bpData, cognitiveData, cognitiveType, metricType, weightData],
   );
 
-  const metricStats = useMemo(
-    () => buildMetricStats(metricType, bpData, weightData),
-    [bpData, metricType, weightData],
-  );
-  const medicationStats = useMemo(
-    () => buildMedicationStats(medicationData),
-    [medicationData],
-  );
-  const hasSelectedMetricData =
-    metricType === "blood-pressure" ? bpData.length > 0 : weightData.length > 0;
+  const hasSelectedMetricData = useMemo(() => {
+    if (metricType === "blood-pressure") {
+      return bpData.length > 0;
+    }
+    if (metricType === "weight") {
+      return weightData.length > 0;
+    }
+    if (cognitiveType === "reaction_time") {
+      return cognitiveData.reactionTime.length > 0;
+    }
+    if (cognitiveType === "n_back") {
+      return cognitiveData.nBack.length > 0;
+    }
+    if (cognitiveType === "trail_making") {
+      return cognitiveData.trailMaking.length > 0 || cognitiveData.trailRatio.length > 0;
+    }
+    return cognitiveData.digitSpan.length > 0;
+  }, [bpData.length, cognitiveData, cognitiveType, metricType, weightData.length]);
 
   return (
     <section className={styles.page}>
       <header className={styles.header}>
         <h2 className={styles.title}>Trends</h2>
-        <p className={styles.subtitle}>Review your health metrics over time.</p>
+        <p className={styles.subtitle}>Review your health and cognitive metrics over time.</p>
       </header>
 
       <div className={styles.controls}>
@@ -78,6 +112,14 @@ export function TrendsPage() {
           onChange={(value) => setMetricType(asMetricType(value))}
           options={METRIC_OPTIONS}
         />
+        {metricType === "cognitive-tests" ? (
+          <Select
+            label="Cognitive test"
+            value={cognitiveType}
+            onChange={(value) => setCognitiveType(asCognitiveType(value))}
+            options={COGNITIVE_TEST_OPTIONS}
+          />
+        ) : null}
         <Select
           label="Range"
           value={range}
@@ -90,9 +132,28 @@ export function TrendsPage() {
         <Card className={styles.chartCard}>
           {metricType === "blood-pressure" ? (
             <BloodPressureTrendChart data={bpData} />
-          ) : (
-            <WeightTrendChart data={weightData} />
-          )}
+          ) : null}
+          {metricType === "weight" ? <WeightTrendChart data={weightData} /> : null}
+          {metricType === "cognitive-tests" && cognitiveType === "reaction_time" ? (
+            <ReactionTimeTrendChart data={cognitiveData.reactionTime} />
+          ) : null}
+          {metricType === "cognitive-tests" && cognitiveType === "n_back" ? (
+            <NBackTrendChart data={cognitiveData.nBack} />
+          ) : null}
+          {metricType === "cognitive-tests" && cognitiveType === "trail_making" ? (
+            <TrailMakingTrendCharts
+              partData={cognitiveData.trailMaking}
+              ratioData={cognitiveData.trailRatio}
+            />
+          ) : null}
+          {metricType === "cognitive-tests" && cognitiveType === "digit_span" ? (
+            <DigitSpanTrendChart data={cognitiveData.digitSpan} />
+          ) : null}
+          {metricType === "cognitive-tests" ? (
+            <p className={styles.baselineHint}>
+              Baseline period highlighted for the first five sessions.
+            </p>
+          ) : null}
         </Card>
       ) : (
         <Card className={styles.emptyCard}>
@@ -106,24 +167,7 @@ export function TrendsPage() {
       <Card className={styles.statsCard}>
         <h3 className={styles.statsTitle}>Summary</h3>
         <dl className={styles.statsGrid}>
-          {metricStats.map((stat) => (
-            <div key={stat.label} className={styles.statRow}>
-              <dt className={styles.statLabel}>{stat.label}</dt>
-              <dd className={styles.statValue}>{stat.value}</dd>
-            </div>
-          ))}
-        </dl>
-      </Card>
-
-      <Card className={styles.chartCard}>
-        <h3 className={styles.statsTitle}>Medication adherence</h3>
-        {medicationData.length > 0 ? (
-          <MedicationAdherenceChart data={medicationData} />
-        ) : (
-          <p className={styles.emptyText}>No medication entries in this range.</p>
-        )}
-        <dl className={styles.statsGrid}>
-          {medicationStats.map((stat) => (
+          {stats.map((stat) => (
             <div key={stat.label} className={styles.statRow}>
               <dt className={styles.statLabel}>{stat.label}</dt>
               <dd className={styles.statValue}>{stat.value}</dd>
@@ -150,10 +194,51 @@ interface WeightPoint {
   value: number;
 }
 
-interface MedicationPoint {
+interface ReactionTimePoint {
   occurredAt: number;
   label: string;
-  count: number;
+  medianRtMs: number;
+  cv: number;
+  sessionIndex: number;
+}
+
+interface NBackPoint {
+  occurredAt: number;
+  label: string;
+  dPrime: number;
+  accuracyPct: number;
+  sessionIndex: number;
+}
+
+interface TrailMakingPoint {
+  occurredAt: number;
+  label: string;
+  partASeconds: number | null;
+  partBSeconds: number | null;
+  sessionIndex: number;
+}
+
+interface TrailRatioPoint {
+  occurredAt: number;
+  label: string;
+  ratio: number;
+  sessionIndex: number;
+}
+
+interface DigitSpanPoint {
+  occurredAt: number;
+  label: string;
+  forwardSpan: number | null;
+  backwardSpan: number | null;
+  sessionIndex: number;
+}
+
+interface CognitiveSeries {
+  reactionTime: ReactionTimePoint[];
+  nBack: NBackPoint[];
+  trailMaking: TrailMakingPoint[];
+  trailRatio: TrailRatioPoint[];
+  digitSpan: DigitSpanPoint[];
 }
 
 interface StatRow {
@@ -161,11 +246,29 @@ interface StatRow {
   value: string;
 }
 
+interface CognitiveSnapshot {
+  testType: CognitiveTrendType;
+  occurredAt: number;
+  data: Record<string, unknown>;
+}
+
 function asMetricType(value: string): TrendsMetricType {
-  if (value === "weight" || value === "blood-pressure") {
+  if (value === "weight" || value === "blood-pressure" || value === "cognitive-tests") {
     return value;
   }
   return "blood-pressure";
+}
+
+function asCognitiveType(value: string): CognitiveTrendType {
+  if (
+    value === "reaction_time" ||
+    value === "n_back" ||
+    value === "trail_making" ||
+    value === "digit_span"
+  ) {
+    return value;
+  }
+  return "reaction_time";
 }
 
 function asRangeOption(value: string): RangeOption {
@@ -229,46 +332,159 @@ function buildWeightSeries(entries: Entry[]): WeightPoint[] {
     .sort((left, right) => left.occurredAt - right.occurredAt);
 }
 
-function buildMedicationSeries(
-  entries: Entry[],
-  from: number | null,
-  now: number,
-): MedicationPoint[] {
-  const medEntries = entries
-    .filter((entry) => entry.type === "medication")
+function buildCognitiveSeries(entries: Entry[]): CognitiveSeries {
+  const cognitiveEntries = entries
+    .filter((entry) => entry.type === "cognitive-test")
+    .map(toCognitiveSnapshot)
+    .filter((entry): entry is CognitiveSnapshot => Boolean(entry))
     .sort((left, right) => left.occurredAt - right.occurredAt);
 
-  if (medEntries.length === 0) {
-    return [];
-  }
+  const reactionTime: ReactionTimePoint[] = cognitiveEntries
+    .filter((entry) => entry.testType === "reaction_time")
+    .map((entry, index) => ({
+      occurredAt: entry.occurredAt,
+      label: formatChartLabel(entry.occurredAt),
+      medianRtMs: asNumber(entry.data.medianRtMs) ?? Number.NaN,
+      cv: asNumber(entry.data.cv) ?? Number.NaN,
+      sessionIndex: index,
+    }))
+    .filter((point) => Number.isFinite(point.medianRtMs) && Number.isFinite(point.cv));
 
-  const counts = new Map<string, number>();
-  for (const entry of medEntries) {
-    const key = dateKey(entry.occurredAt);
-    counts.set(key, (counts.get(key) ?? 0) + 1);
-  }
+  const nBack: NBackPoint[] = cognitiveEntries
+    .filter((entry) => entry.testType === "n_back")
+    .map((entry, index) => ({
+      occurredAt: entry.occurredAt,
+      label: formatChartLabel(entry.occurredAt),
+      dPrime: asNumber(entry.data.dPrime) ?? Number.NaN,
+      accuracyPct: (asNumber(entry.data.accuracy) ?? Number.NaN) * 100,
+      sessionIndex: index,
+    }))
+    .filter((point) => Number.isFinite(point.dPrime));
 
-  const firstDayStart = from !== null ? startOfDay(from) : startOfDay(medEntries[0].occurredAt);
-  const lastDayStart = startOfDay(now);
-  const series: MedicationPoint[] = [];
-  const dayMillis = 24 * 60 * 60 * 1000;
+  const trailEntries = cognitiveEntries.filter((entry) => entry.testType === "trail_making");
+  const trailMaking: TrailMakingPoint[] = trailEntries
+    .map((entry, index) => {
+      const part = asString(entry.data.part);
+      const seconds = (asNumber(entry.data.completionTimeMs) ?? Number.NaN) / 1000;
+      return {
+        occurredAt: entry.occurredAt,
+        label: formatChartLabel(entry.occurredAt),
+        partASeconds: part === "A" && Number.isFinite(seconds) ? seconds : null,
+        partBSeconds: part === "B" && Number.isFinite(seconds) ? seconds : null,
+        sessionIndex: index,
+      };
+    })
+    .filter((point) => point.partASeconds !== null || point.partBSeconds !== null);
 
-  for (let day = firstDayStart; day <= lastDayStart; day += dayMillis) {
-    const key = dateKey(day);
-    series.push({
-      occurredAt: day,
-      label: formatDateOnlyLabel(day),
-      count: counts.get(key) ?? 0,
+  const trailRatio = buildTrailRatioSeries(trailEntries);
+
+  const digitSpanEntries = cognitiveEntries.filter((entry) => entry.testType === "digit_span");
+  const digitSpan: DigitSpanPoint[] = digitSpanEntries
+    .map((entry, index) => {
+      const mode = asString(entry.data.mode);
+      const maxSpan = asNumber(entry.data.maxSpan);
+      return {
+        occurredAt: entry.occurredAt,
+        label: formatChartLabel(entry.occurredAt),
+        forwardSpan: mode === "forward" && typeof maxSpan === "number" ? maxSpan : null,
+        backwardSpan: mode === "backward" && typeof maxSpan === "number" ? maxSpan : null,
+        sessionIndex: index,
+      };
+    })
+    .filter((point) => point.forwardSpan !== null || point.backwardSpan !== null);
+
+  return {
+    reactionTime,
+    nBack,
+    trailMaking,
+    trailRatio,
+    digitSpan,
+  };
+}
+
+function buildTrailRatioSeries(trailEntries: CognitiveSnapshot[]): TrailRatioPoint[] {
+  const partAEntries = trailEntries
+    .filter((entry) => asString(entry.data.part) === "A")
+    .map((entry) => ({
+      occurredAt: entry.occurredAt,
+      seconds: (asNumber(entry.data.completionTimeMs) ?? Number.NaN) / 1000,
+      used: false,
+    }))
+    .filter((entry) => Number.isFinite(entry.seconds));
+
+  const partBEntries = trailEntries
+    .filter((entry) => asString(entry.data.part) === "B")
+    .map((entry) => ({
+      occurredAt: entry.occurredAt,
+      seconds: (asNumber(entry.data.completionTimeMs) ?? Number.NaN) / 1000,
+    }))
+    .filter((entry) => Number.isFinite(entry.seconds));
+
+  const sixHoursMs = 6 * 60 * 60 * 1000;
+  const ratioSeries: TrailRatioPoint[] = [];
+
+  for (const partB of partBEntries) {
+    let matchIndex = -1;
+    for (let index = partAEntries.length - 1; index >= 0; index--) {
+      const partA = partAEntries[index];
+      if (!partA || partA.used) {
+        continue;
+      }
+      if (partA.occurredAt > partB.occurredAt) {
+        continue;
+      }
+      if (partB.occurredAt - partA.occurredAt > sixHoursMs) {
+        continue;
+      }
+      matchIndex = index;
+      break;
+    }
+    if (matchIndex === -1) {
+      continue;
+    }
+    const match = partAEntries[matchIndex];
+    if (!match || match.seconds <= 0) {
+      continue;
+    }
+    match.used = true;
+    ratioSeries.push({
+      occurredAt: partB.occurredAt,
+      label: formatChartLabel(partB.occurredAt),
+      ratio: partB.seconds / match.seconds,
+      sessionIndex: ratioSeries.length,
     });
   }
 
-  return series;
+  return ratioSeries;
+}
+
+function toCognitiveSnapshot(entry: Entry): CognitiveSnapshot | undefined {
+  if (entry.type !== "cognitive-test" || !entry.data || typeof entry.data !== "object") {
+    return undefined;
+  }
+  const data = entry.data as Record<string, unknown>;
+  const testType = asString(data.testType);
+  if (
+    testType !== "reaction_time" &&
+    testType !== "n_back" &&
+    testType !== "trail_making" &&
+    testType !== "digit_span"
+  ) {
+    return undefined;
+  }
+  return {
+    testType,
+    occurredAt: entry.occurredAt,
+    data,
+  };
 }
 
 function buildMetricStats(
   metricType: TrendsMetricType,
+  cognitiveType: CognitiveTrendType,
   bpData: BloodPressurePoint[],
   weightData: WeightPoint[],
+  cognitiveData: CognitiveSeries,
 ): StatRow[] {
   if (metricType === "blood-pressure") {
     const systolicValues = bpData.map((point) => point.systolic);
@@ -299,42 +515,409 @@ function buildMetricStats(
     ];
   }
 
-  const values = weightData.map((point) => point.value);
+  if (metricType === "weight") {
+    const values = weightData.map((point) => point.value);
+    return [
+      { label: "Average", value: values.length > 0 ? formatDecimal(avg(values)) : "—" },
+      { label: "Min", value: values.length > 0 ? formatDecimal(min(values)) : "—" },
+      { label: "Max", value: values.length > 0 ? formatDecimal(max(values)) : "—" },
+      { label: "Entries", value: String(weightData.length) },
+    ];
+  }
+
+  if (cognitiveType === "reaction_time") {
+    const medianValues = cognitiveData.reactionTime.map((point) => point.medianRtMs);
+    const cvValues = cognitiveData.reactionTime.map((point) => point.cv);
+    return [
+      {
+        label: "Median RT (avg)",
+        value: medianValues.length > 0 ? `${Math.round(avg(medianValues))} ms` : "—",
+      },
+      {
+        label: "Median RT (best)",
+        value: medianValues.length > 0 ? `${Math.round(min(medianValues))} ms` : "—",
+      },
+      {
+        label: "Median RT (slowest)",
+        value: medianValues.length > 0 ? `${Math.round(max(medianValues))} ms` : "—",
+      },
+      {
+        label: "CV (avg)",
+        value: cvValues.length > 0 ? formatDecimal(avg(cvValues)) : "—",
+      },
+      { label: "Sessions", value: String(cognitiveData.reactionTime.length) },
+    ];
+  }
+
+  if (cognitiveType === "n_back") {
+    const dPrimeValues = cognitiveData.nBack.map((point) => point.dPrime);
+    const accuracyValues = cognitiveData.nBack.map((point) => point.accuracyPct);
+    return [
+      {
+        label: "d' (avg)",
+        value: dPrimeValues.length > 0 ? formatDecimal(avg(dPrimeValues)) : "—",
+      },
+      {
+        label: "d' (best)",
+        value: dPrimeValues.length > 0 ? formatDecimal(max(dPrimeValues)) : "—",
+      },
+      {
+        label: "d' (lowest)",
+        value: dPrimeValues.length > 0 ? formatDecimal(min(dPrimeValues)) : "—",
+      },
+      {
+        label: "Accuracy (avg)",
+        value: accuracyValues.length > 0 ? `${Math.round(avg(accuracyValues))}%` : "—",
+      },
+      { label: "Sessions", value: String(cognitiveData.nBack.length) },
+    ];
+  }
+
+  if (cognitiveType === "trail_making") {
+    const partAValues = cognitiveData.trailMaking
+      .map((point) => point.partASeconds)
+      .filter((value): value is number => typeof value === "number");
+    const partBValues = cognitiveData.trailMaking
+      .map((point) => point.partBSeconds)
+      .filter((value): value is number => typeof value === "number");
+    const ratioValues = cognitiveData.trailRatio.map((point) => point.ratio);
+
+    return [
+      {
+        label: "Part A (avg)",
+        value: partAValues.length > 0 ? `${formatDecimal(avg(partAValues))} s` : "—",
+      },
+      {
+        label: "Part B (avg)",
+        value: partBValues.length > 0 ? `${formatDecimal(avg(partBValues))} s` : "—",
+      },
+      {
+        label: "B/A ratio (avg)",
+        value: ratioValues.length > 0 ? formatDecimal(avg(ratioValues)) : "—",
+      },
+      {
+        label: "Part entries",
+        value: String(cognitiveData.trailMaking.length),
+      },
+      { label: "Ratio points", value: String(cognitiveData.trailRatio.length) },
+    ];
+  }
+
+  const forwardValues = cognitiveData.digitSpan
+    .map((point) => point.forwardSpan)
+    .filter((value): value is number => typeof value === "number");
+  const backwardValues = cognitiveData.digitSpan
+    .map((point) => point.backwardSpan)
+    .filter((value): value is number => typeof value === "number");
   return [
     {
-      label: "Average",
-      value: values.length > 0 ? formatDecimal(avg(values)) : "—",
+      label: "Forward span (avg)",
+      value: forwardValues.length > 0 ? formatDecimal(avg(forwardValues)) : "—",
     },
     {
-      label: "Min",
-      value: values.length > 0 ? formatDecimal(min(values)) : "—",
+      label: "Backward span (avg)",
+      value: backwardValues.length > 0 ? formatDecimal(avg(backwardValues)) : "—",
     },
     {
-      label: "Max",
-      value: values.length > 0 ? formatDecimal(max(values)) : "—",
+      label: "Forward span (best)",
+      value: forwardValues.length > 0 ? String(max(forwardValues)) : "—",
     },
-    { label: "Entries", value: String(weightData.length) },
+    {
+      label: "Backward span (best)",
+      value: backwardValues.length > 0 ? String(max(backwardValues)) : "—",
+    },
+    { label: "Sessions", value: String(cognitiveData.digitSpan.length) },
   ];
 }
 
-function buildMedicationStats(medicationData: MedicationPoint[]): StatRow[] {
-  const counts = medicationData.map((point) => point.count);
-  const total = counts.reduce((sum, count) => sum + count, 0);
-  return [
-    {
-      label: "Average / day",
-      value: counts.length > 0 ? formatDecimal(avg(counts)) : "—",
-    },
-    {
-      label: "Min / day",
-      value: counts.length > 0 ? String(min(counts)) : "—",
-    },
-    {
-      label: "Max / day",
-      value: counts.length > 0 ? String(max(counts)) : "—",
-    },
-    { label: "Total entries", value: String(total) },
-  ];
+function ReactionTimeTrendChart({ data }: { data: ReactionTimePoint[] }) {
+  const baseline = baselineWindow(data);
+  return (
+    <div className={styles.customChartWrap} aria-label="Reaction time trend chart">
+      <ResponsiveContainer width="100%" height="100%">
+        <LineChart data={data}>
+          <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" />
+          {baseline ? (
+            <ReferenceArea
+              x1={baseline.start}
+              x2={baseline.end}
+              fill="var(--color-warning-muted)"
+              fillOpacity={0.4}
+              ifOverflow="extendDomain"
+            />
+          ) : null}
+          <XAxis
+            type="number"
+            dataKey="occurredAt"
+            domain={["dataMin", "dataMax"]}
+            scale="time"
+            tick={axisTickStyle}
+            tickFormatter={formatAxisDate}
+            minTickGap={24}
+          />
+          <YAxis
+            yAxisId="left"
+            tick={axisTickStyle}
+            width={44}
+            tickFormatter={(value) => `${Math.round(value)}`}
+          />
+          <YAxis
+            yAxisId="right"
+            orientation="right"
+            tick={axisTickStyle}
+            width={44}
+            tickFormatter={(value) => value.toFixed(2)}
+          />
+          <Tooltip
+            contentStyle={tooltipStyle}
+            labelStyle={tooltipLabelStyle}
+            labelFormatter={(value) => formatTooltipTime(value)}
+          />
+          <Legend />
+          <Line
+            yAxisId="left"
+            type="monotone"
+            dataKey="medianRtMs"
+            name="Median RT (ms)"
+            stroke="var(--color-accent)"
+            strokeWidth={2}
+            dot={false}
+          />
+          <Line
+            yAxisId="right"
+            type="monotone"
+            dataKey="cv"
+            name="CV"
+            stroke="var(--color-text-secondary)"
+            strokeWidth={2}
+            dot={false}
+          />
+        </LineChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
+function NBackTrendChart({ data }: { data: NBackPoint[] }) {
+  const baseline = baselineWindow(data);
+  return (
+    <div className={styles.customChartWrap} aria-label="N-Back trend chart">
+      <ResponsiveContainer width="100%" height="100%">
+        <LineChart data={data}>
+          <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" />
+          {baseline ? (
+            <ReferenceArea
+              x1={baseline.start}
+              x2={baseline.end}
+              fill="var(--color-warning-muted)"
+              fillOpacity={0.4}
+              ifOverflow="extendDomain"
+            />
+          ) : null}
+          <XAxis
+            type="number"
+            dataKey="occurredAt"
+            domain={["dataMin", "dataMax"]}
+            scale="time"
+            tick={axisTickStyle}
+            tickFormatter={formatAxisDate}
+            minTickGap={24}
+          />
+          <YAxis tick={axisTickStyle} width={44} />
+          <Tooltip
+            contentStyle={tooltipStyle}
+            labelStyle={tooltipLabelStyle}
+            labelFormatter={(value) => formatTooltipTime(value)}
+          />
+          <Legend />
+          <Line
+            type="monotone"
+            dataKey="dPrime"
+            name="d-prime"
+            stroke="var(--color-accent)"
+            strokeWidth={2}
+            dot={false}
+          />
+        </LineChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
+function TrailMakingTrendCharts({
+  partData,
+  ratioData,
+}: {
+  partData: TrailMakingPoint[];
+  ratioData: TrailRatioPoint[];
+}) {
+  const baselineParts = baselineWindow(partData);
+  const baselineRatio = baselineWindow(ratioData);
+  return (
+    <div className={styles.chartStack}>
+      <div className={styles.customChartWrap} aria-label="Trail Making part trend chart">
+        <ResponsiveContainer width="100%" height="100%">
+          <ComposedChart data={partData}>
+            <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" />
+            {baselineParts ? (
+              <ReferenceArea
+                x1={baselineParts.start}
+                x2={baselineParts.end}
+                fill="var(--color-warning-muted)"
+                fillOpacity={0.4}
+                ifOverflow="extendDomain"
+              />
+            ) : null}
+            <XAxis
+              type="number"
+              dataKey="occurredAt"
+              domain={["dataMin", "dataMax"]}
+              scale="time"
+              tick={axisTickStyle}
+              tickFormatter={formatAxisDate}
+              minTickGap={24}
+            />
+            <YAxis tick={axisTickStyle} width={44} />
+            <Tooltip
+              contentStyle={tooltipStyle}
+              labelStyle={tooltipLabelStyle}
+              labelFormatter={(value) => formatTooltipTime(value)}
+            />
+            <Legend />
+            <Line
+              type="monotone"
+              dataKey="partASeconds"
+              name="Part A (s)"
+              stroke="var(--color-accent)"
+              strokeWidth={2}
+              dot={false}
+              connectNulls
+            />
+            <Line
+              type="monotone"
+              dataKey="partBSeconds"
+              name="Part B (s)"
+              stroke="var(--color-text-secondary)"
+              strokeWidth={2}
+              dot={false}
+              connectNulls
+            />
+          </ComposedChart>
+        </ResponsiveContainer>
+      </div>
+      <div className={styles.customChartWrap} aria-label="Trail Making B/A ratio chart">
+        <ResponsiveContainer width="100%" height="100%">
+          <LineChart data={ratioData}>
+            <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" />
+            {baselineRatio ? (
+              <ReferenceArea
+                x1={baselineRatio.start}
+                x2={baselineRatio.end}
+                fill="var(--color-warning-muted)"
+                fillOpacity={0.4}
+                ifOverflow="extendDomain"
+              />
+            ) : null}
+            <XAxis
+              type="number"
+              dataKey="occurredAt"
+              domain={["dataMin", "dataMax"]}
+              scale="time"
+              tick={axisTickStyle}
+              tickFormatter={formatAxisDate}
+              minTickGap={24}
+            />
+            <YAxis tick={axisTickStyle} width={44} />
+            <Tooltip
+              contentStyle={tooltipStyle}
+              labelStyle={tooltipLabelStyle}
+              labelFormatter={(value) => formatTooltipTime(value)}
+            />
+            <Legend />
+            <Line
+              type="monotone"
+              dataKey="ratio"
+              name="B/A ratio"
+              stroke="var(--color-accent)"
+              strokeWidth={2}
+              dot={false}
+            />
+          </LineChart>
+        </ResponsiveContainer>
+      </div>
+    </div>
+  );
+}
+
+function DigitSpanTrendChart({ data }: { data: DigitSpanPoint[] }) {
+  const baseline = baselineWindow(data);
+  return (
+    <div className={styles.customChartWrap} aria-label="Digit span trend chart">
+      <ResponsiveContainer width="100%" height="100%">
+        <LineChart data={data}>
+          <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" />
+          {baseline ? (
+            <ReferenceArea
+              x1={baseline.start}
+              x2={baseline.end}
+              fill="var(--color-warning-muted)"
+              fillOpacity={0.4}
+              ifOverflow="extendDomain"
+            />
+          ) : null}
+          <XAxis
+            type="number"
+            dataKey="occurredAt"
+            domain={["dataMin", "dataMax"]}
+            scale="time"
+            tick={axisTickStyle}
+            tickFormatter={formatAxisDate}
+            minTickGap={24}
+          />
+          <YAxis tick={axisTickStyle} width={44} />
+          <Tooltip
+            contentStyle={tooltipStyle}
+            labelStyle={tooltipLabelStyle}
+            labelFormatter={(value) => formatTooltipTime(value)}
+          />
+          <Legend />
+          <Line
+            type="monotone"
+            dataKey="forwardSpan"
+            name="Forward max span"
+            stroke="var(--color-accent)"
+            strokeWidth={2}
+            dot={false}
+            connectNulls
+          />
+          <Line
+            type="monotone"
+            dataKey="backwardSpan"
+            name="Backward max span"
+            stroke="var(--color-text-secondary)"
+            strokeWidth={2}
+            dot={false}
+            connectNulls
+          />
+        </LineChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
+function baselineWindow<TPoint extends { occurredAt: number }>(
+  points: TPoint[],
+): { start: number; end: number } | undefined {
+  if (points.length === 0) {
+    return undefined;
+  }
+  const baselineEndIndex = Math.min(4, points.length - 1);
+  const start = points[0]?.occurredAt;
+  const end = points[baselineEndIndex]?.occurredAt;
+  if (typeof start !== "number" || typeof end !== "number") {
+    return undefined;
+  }
+  return { start, end };
 }
 
 function asNumber(value: unknown): number | undefined {
@@ -348,6 +931,10 @@ function asNumber(value: unknown): number | undefined {
     }
   }
   return undefined;
+}
+
+function asString(value: unknown): string | undefined {
+  return typeof value === "string" ? value : undefined;
 }
 
 function avg(values: number[]): number {
@@ -377,23 +964,36 @@ function formatChartLabel(timestamp: number): string {
   });
 }
 
-function formatDateOnlyLabel(timestamp: number): string {
+function formatAxisDate(timestamp: number): string {
   return new Date(timestamp).toLocaleDateString(undefined, {
     month: "short",
     day: "numeric",
   });
 }
 
-function dateKey(timestamp: number): string {
-  const date = new Date(timestamp);
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
+function formatTooltipTime(timestamp: number): string {
+  return new Date(timestamp).toLocaleString(undefined, {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
 }
 
-function startOfDay(timestamp: number): number {
-  const date = new Date(timestamp);
-  date.setHours(0, 0, 0, 0);
-  return date.getTime();
-}
+const axisTickStyle = {
+  fill: "var(--color-text-muted)",
+  fontSize: "var(--font-size-xs)",
+};
+
+const tooltipStyle = {
+  backgroundColor: "var(--color-bg-elevated)",
+  border: "1px solid var(--color-border)",
+  borderRadius: "var(--radius-sm)",
+  color: "var(--color-text-primary)",
+};
+
+const tooltipLabelStyle = {
+  color: "var(--color-text-secondary)",
+  fontSize: "var(--font-size-xs)",
+  lineHeight: "var(--line-height-tight)",
+};
