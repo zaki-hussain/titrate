@@ -1,5 +1,6 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Pill, HeartPulse, Scale } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
 import { Card } from "@/components/Card/Card";
 import { BloodPressureForm } from "@/features/blood-pressure/BloodPressureForm";
 import { MedicationForm } from "@/features/medications/MedicationForm";
@@ -21,7 +22,14 @@ const METRIC_OPTIONS: MetricOption[] = [
 ];
 
 export function LogEntryPage() {
-  const [selectedMetric, setSelectedMetric] = useState<LogMetricType>("medication");
+  const [searchParams] = useSearchParams();
+  const [selectedMetric, setSelectedMetric] = useState<LogMetricType>(() =>
+    parseMetricType(searchParams.get("type")),
+  );
+
+  useEffect(() => {
+    setSelectedMetric(parseMetricType(searchParams.get("type")));
+  }, [searchParams]);
 
   const selectedMetricLabel = useMemo(
     () => METRIC_OPTIONS.find((option) => option.id === selectedMetric)?.label ?? "",
@@ -68,4 +76,12 @@ export function LogEntryPage() {
       </section>
     </section>
   );
+}
+
+function parseMetricType(value: string | null): LogMetricType {
+  if (value === "blood-pressure" || value === "weight" || value === "medication") {
+    return value;
+  }
+
+  return "medication";
 }
