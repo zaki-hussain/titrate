@@ -51,6 +51,11 @@ export interface BloodPressureData {
   notes?: string;
 }
 
+export interface HeartRateData {
+  bpm: number;
+  notes?: string;
+}
+
 export interface WeightData {
   value: number;
   unit: WeightUnit;
@@ -225,6 +230,11 @@ export type BloodPressureEntry = Omit<Entry, "type" | "data"> & {
   data: BloodPressureData;
 };
 
+export type HeartRateEntry = Omit<Entry, "type" | "data"> & {
+  type: "heart-rate";
+  data: HeartRateData;
+};
+
 export type WeightEntry = Omit<Entry, "type" | "data"> & {
   type: "weight";
   data: WeightData;
@@ -258,6 +268,7 @@ export type CustomMetricEntry = Omit<Entry, "data"> & {
 export type MetricEntry =
   | MedicationEntry
   | BloodPressureEntry
+  | HeartRateEntry
   | WeightEntry
   | HeightEntry
   | CognitiveTestEntry

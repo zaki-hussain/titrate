@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import {
+  Activity,
   Brain,
   HeartPulse,
   Pill,
@@ -92,6 +93,15 @@ function describeEntry(
       Icon: HeartPulse,
       primary: reading,
       secondary: typeof pulse === "number" ? `Pulse ${pulse} bpm` : "Blood pressure entry",
+    };
+  }
+
+  if (entry.type === "heart-rate") {
+    const bpm = asNumber(data.bpm);
+    return {
+      Icon: Activity,
+      primary: typeof bpm === "number" ? `${bpm} bpm` : "Heart Rate",
+      secondary: "Heart rate entry",
     };
   }
 

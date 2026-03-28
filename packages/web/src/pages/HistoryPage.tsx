@@ -10,6 +10,7 @@ const PAGE_SIZE = 50;
 const DEFAULT_FILTER_TYPES = [
   "medication",
   "blood-pressure",
+  "heart-rate",
   "weight",
   "height",
   "meal",
@@ -20,6 +21,7 @@ const DEFAULT_FILTER_TYPES = [
 const TYPE_LABELS: Record<string, string> = {
   medication: "Medication",
   "blood-pressure": "Blood Pressure",
+  "heart-rate": "Heart Rate",
   weight: "Weight",
   height: "Height",
   meal: "Meal",

@@ -60,6 +60,12 @@ interface BloodPressureEditState {
   notes: string;
 }
 
+interface HeartRateEditState {
+  bpm: string;
+  occurredAt: string;
+  notes: string;
+}
+
 interface WeightEditState {
   value: string;
   occurredAt: string;
@@ -85,6 +91,7 @@ interface NoteEditState {
 type EditState =
   | { kind: "medication"; value: MedicationEditState }
   | { kind: "blood-pressure"; value: BloodPressureEditState }
+  | { kind: "heart-rate"; value: HeartRateEditState }
   | { kind: "weight"; value: WeightEditState }
   | { kind: "height"; value: HeightEditState }
   | { kind: "note"; value: NoteEditState };
@@ -144,6 +151,16 @@ export function EntryDetailPage() {
           pulse: typeof record.pulse === "number" ? String(record.pulse) : "",
           arm: isBloodPressureArm(record.arm) ? record.arm : "",
           position: isBloodPressurePosition(record.position) ? record.position : "",
+          occurredAt: toDateTimeLocalString(new Date(entry.occurredAt)),
+          notes: typeof record.notes === "string" ? record.notes : "",
+        },
+      });
+    } else if (entry.type === "heart-rate") {
+      const record = entry.data as Record<string, unknown>;
+      setEditState({
+        kind: "heart-rate",
+        value: {
+          bpm: typeof record.bpm === "number" ? String(record.bpm) : getDisplayValue(record.bpm),
           occurredAt: toDateTimeLocalString(new Date(entry.occurredAt)),
           notes: typeof record.notes === "string" ? record.notes : "",
         },
@@ -256,6 +273,19 @@ export function EntryDetailPage() {
             pulse: Number.isFinite(pulse ?? Number.NaN) ? pulse : undefined,
             arm: editState.value.arm || undefined,
             position: editState.value.position || undefined,
+            notes: editState.value.notes.trim() || undefined,
+          },
+        });
+      } else if (editState.kind === "heart-rate") {
+        const bpm = Number.parseInt(editState.value.bpm, 10);
+        if (!Number.isFinite(bpm) || bpm <= 0) {
+          return;
+        }
+
+        await updateEntry(entry.id, {
+          occurredAt: occurredAtTimestamp,
+          data: {
+            bpm,
             notes: editState.value.notes.trim() || undefined,
           },
         });
@@ -383,6 +413,12 @@ export function EntryDetailPage() {
               onChange={(value) => setEditState({ kind: "blood-pressure", value })}
             />
           ) : null}
+          {editState?.kind === "heart-rate" ? (
+            <HeartRateEditFields
+              value={editState.value}
+              onChange={(value) => setEditState({ kind: "heart-rate", value })}
+            />
+          ) : null}
           {editState?.kind === "weight" ? (
             <WeightEditFields
               value={editState.value}
@@ -465,6 +501,30 @@ function renderReadOnlyFields(entry: {
     return (
       <div className={styles.fields}>
         <h3 className={styles.metricHeading}>Blood Pressure</h3>
+        {rows.map(([label, value]) => (
+          <div key={label} className={styles.row}>
+            <span className={styles.rowLabel}>{label}</span>
+            <span className={styles.rowValue}>{value || "—"}</span>
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  if (entry.type === "heart-rate") {
+    const record = entry.data;
+    const rows = [
+      [
+        "Heart Rate",
+        getDisplayValue(record.bpm)
+          ? `${getDisplayValue(record.bpm)} bpm`
+          : "—",
+      ],
+      ["Notes", getString(record.notes) || "—"],
+    ];
+    return (
+      <div className={styles.fields}>
+        <h3 className={styles.metricHeading}>Heart Rate</h3>
         {rows.map(([label, value]) => (
           <div key={label} className={styles.row}>
             <span className={styles.rowLabel}>{label}</span>
@@ -695,6 +755,44 @@ function BloodPressureEditFields({ value, onChange }: BloodPressureEditFieldsPro
   );
 }
 
+interface HeartRateEditFieldsProps {
+  value: HeartRateEditState;
+  onChange: (value: HeartRateEditState) => void;
+}
+
+function HeartRateEditFields({ value, onChange }: HeartRateEditFieldsProps) {
+  return (
+    <div className={styles.formFields}>
+      <Input
+        label="Heart Rate"
+        type="number"
+        value={value.bpm}
+        onChange={(next) => onChange({ ...value, bpm: next })}
+        min={1}
+        step={1}
+      />
+      <Input
+        label="Time"
+        type="datetime-local"
+        value={value.occurredAt}
+        onChange={(next) => onChange({ ...value, occurredAt: next })}
+      />
+      <div className={styles.notesField}>
+        <label className={styles.notesLabel} htmlFor="edit-heart-rate-notes">
+          Notes
+        </label>
+        <textarea
+          id="edit-heart-rate-notes"
+          className={styles.notesInput}
+          value={value.notes}
+          onChange={(event) => onChange({ ...value, notes: event.target.value })}
+          rows={3}
+        />
+      </div>
+    </div>
+  );
+}
+
 interface WeightEditFieldsProps {
   value: WeightEditState;
   onChange: (value: WeightEditState) => void;
@@ -912,6 +1010,10 @@ function buildDeleteSummary(entry: {
     const systolic = getDisplayValue(entry.data.systolic);
     const diastolic = getDisplayValue(entry.data.diastolic);
     return `Blood Pressure: ${systolic}/${diastolic} mmHg · ${time}. This cannot be undone.`;
+  }
+  if (entry.type === "heart-rate") {
+    const bpm = getDisplayValue(entry.data.bpm);
+    return `Heart Rate: ${bpm || "—"} bpm · ${time}. This cannot be undone.`;
   }
   if (entry.type === "weight") {
     const value = getDisplayValue(entry.data.value);
