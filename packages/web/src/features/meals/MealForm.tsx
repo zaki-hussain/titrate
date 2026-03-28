@@ -146,7 +146,7 @@ export function MealForm() {
         </button>
 
         {nutritionOpen ? (
-          <div className={styles.nutritionGrid}>
+          <div className={styles.nutritionFields}>
             {NUTRITION_FIELD_DEFINITIONS.map((field) => (
               <Input
                 key={field.key}
@@ -195,8 +195,9 @@ export function MealForm() {
           type="checkbox"
           checked={saveAsTemplate}
           onChange={(event) => setSaveAsTemplate(event.target.checked)}
+          className={styles.checkboxInput}
         />
-        <span>Save as template</span>
+        <span className={styles.checkboxLabel}>Save as template</span>
       </label>
 
       <Button type="submit" fullWidth disabled={isSaving}>

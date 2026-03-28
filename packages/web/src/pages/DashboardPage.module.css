@@ -29,59 +29,6 @@
   gap: var(--space-3);
 }
 
-.quickActions {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
-.quickActionsTitle {
-  color: var(--color-text-primary);
-  font-size: var(--font-size-base);
-  font-weight: var(--font-weight-medium);
-  line-height: var(--line-height-normal);
-}
-
-.quickActionsGrid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2);
-}
-
-.quickActionLink {
-  text-decoration: none;
-}
-
-.quickActionLink:focus-visible {
-  outline: var(--focus-ring-width) solid var(--color-accent);
-  outline-offset: var(--focus-ring-offset);
-  border-radius: var(--radius-sm);
-}
-
-.quickActionButton {
-  min-height: var(--size-touch-target);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background-color: var(--color-bg-tertiary);
-  color: var(--color-text-primary);
-  padding: 0 var(--space-3);
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  transition:
-    border-color var(--transition-fast),
-    background-color var(--transition-fast);
-}
-
-.quickActionButton:hover {
-  border-color: var(--color-accent);
-  background-color: var(--color-bg-elevated);
-}
-
-.quickActionIcon {
-  color: var(--color-accent);
-}
-
 .summaryLink {
   display: block;
   text-decoration: none;
@@ -127,11 +74,6 @@
   color: var(--color-text-secondary);
   font-size: var(--font-size-sm);
   line-height: var(--line-height-normal);
-}
-
-.addCard {
-  background-color: var(--color-accent-muted);
-  border-color: var(--color-accent);
 }
 
 .pkCard {

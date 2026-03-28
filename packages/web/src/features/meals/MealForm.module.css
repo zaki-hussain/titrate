@@ -78,19 +78,26 @@
   align-items: center;
 }
 
-.saveAsTemplate {
+.checkboxRow {
   display: inline-flex;
+  min-height: var(--size-touch-target);
   align-items: center;
   gap: var(--space-2);
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-sm);
+  color: var(--color-text-primary);
+  font-size: var(--font-size-base);
   line-height: var(--line-height-normal);
 }
 
-.saveAsTemplateCheckbox {
+.checkboxInput {
   width: var(--space-4);
   height: var(--space-4);
   accent-color: var(--color-accent);
+}
+
+.checkboxLabel {
+  color: var(--color-text-primary);
+  font-size: var(--font-size-base);
+  line-height: var(--line-height-normal);
 }
 
 .notesField {

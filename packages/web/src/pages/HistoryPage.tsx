@@ -31,7 +31,7 @@ export function HistoryPage() {
   const entries = useEntries();
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [visiblePage, setVisiblePage] = useState(1);
-  const [selectedTypes, setSelectedTypes] = useState<string[]>(DEFAULT_FILTER_TYPES);
+  const [selectedTypes, setSelectedTypes] = useState<string[]>([]);
   const knownFilterTypesRef = useRef<Set<string>>(new Set(DEFAULT_FILTER_TYPES));
 
   const filterOptions = useMemo(() => {
@@ -46,18 +46,11 @@ export function HistoryPage() {
   }, [entries]);
 
   useEffect(() => {
-    setSelectedTypes((current) => {
-      const next = new Set(current);
-      let changed = false;
-      for (const option of filterOptions) {
-        if (!knownFilterTypesRef.current.has(option.value)) {
-          knownFilterTypesRef.current.add(option.value);
-          next.add(option.value);
-          changed = true;
-        }
+    for (const option of filterOptions) {
+      if (!knownFilterTypesRef.current.has(option.value)) {
+        knownFilterTypesRef.current.add(option.value);
       }
-      return changed ? Array.from(next) : current;
-    });
+    }
   }, [filterOptions]);
 
   const selectedTypeKey = useMemo(
@@ -105,6 +98,19 @@ export function HistoryPage() {
         <Card className={styles.emptyCard}>
           <h3 className={styles.emptyTitle}>No entries yet</h3>
           <p className={styles.emptyText}>Add your first entry from the Log page.</p>
+        </Card>
+      ) : selectedTypes.length === 0 ? (
+        <Card className={styles.emptyCard}>
+          <h3 className={styles.emptyTitle}>Choose data to view</h3>
+          <p className={styles.emptyText}>
+            Select one or more entry types with Filter before viewing history.
+          </p>
+          <Button variant="secondary" onClick={() => setIsFilterOpen(true)}>
+            <span className={styles.filterButtonContent}>
+              <Filter size={16} aria-hidden="true" />
+              Choose data types
+            </span>
+          </Button>
         </Card>
       ) : filteredEntries.length === 0 ? (
         <Card className={styles.emptyCard}>
