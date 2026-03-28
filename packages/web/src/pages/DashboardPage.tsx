@@ -1,20 +1,28 @@
 import { Card } from "@/components/Card/Card";
-import { useCustomDrugs, useEntries } from "@/db/hooks";
+import { useCustomDrugs, useEntries, useGlobalUnits } from "@/db/hooks";
 import { DRUG_LIBRARY } from "@/data/drug-library";
 import {
   PkCurveChart,
   type PkDoseMarker,
 } from "@/features/pharmacokinetics/PkCurveChart";
-import { formatNumber } from "@/features/settings/measurement";
-import type { Drug, Entry } from "@/types/metrics";
+import {
+  convertWeightValue,
+  formatHeightForDisplay,
+  formatNumber,
+  formatWeightForDisplay,
+  normalizeStoredHeightInches,
+} from "@/features/settings/measurement";
+import type { Drug, Entry, HeightUnit, WeightUnit } from "@/types/metrics";
 import styles from "@/pages/DashboardPage.module.css";
 
 export function DashboardPage() {
   const entries = useEntries();
   const customDrugs = useCustomDrugs();
   const availableDrugs = [...DRUG_LIBRARY, ...customDrugs];
+  const displayUnits = useGlobalUnits();
   const todayEntries = entries.filter((entry) => isToday(entry.occurredAt));
   const heartSnapshot = buildHeartSnapshot(entries);
+  const bodySnapshot = buildBodySnapshot(entries);
 
   const latestDrugProfile = resolveLatestTodayDrugProfile(todayEntries, availableDrugs);
   const pkDoses = latestDrugProfile ? buildPkDoses(todayEntries, latestDrugProfile) : [];
@@ -50,51 +58,96 @@ export function DashboardPage() {
             <p className={styles.sectionSubtitle}>Latest cardiovascular readings</p>
           </div>
           <dl className={styles.snapshotList}>
-            <div className={styles.snapshotRow}>
-              <dt className={styles.snapshotLabel}>Blood pressure</dt>
-              <dd className={styles.snapshotValueBlock}>
-                <span className={styles.snapshotValue}>
-                  {heartSnapshot.bloodPressure
-                    ? formatBloodPressure(heartSnapshot.bloodPressure)
-                    : "Not recorded"}
-                </span>
-                <span className={styles.snapshotMeta}>
-                  {heartSnapshot.bloodPressure
-                    ? formatDateTime(heartSnapshot.bloodPressure.occurredAt)
-                    : "—"}
-                </span>
-              </dd>
-            </div>
-            <div className={styles.snapshotRow}>
-              <dt className={styles.snapshotLabel}>Heart rate</dt>
-              <dd className={styles.snapshotValueBlock}>
-                <span className={styles.snapshotValue}>
-                  {heartSnapshot.heartRate
-                    ? `${heartSnapshot.heartRate.bpm} bpm`
-                    : "Not recorded"}
-                </span>
-                <span className={styles.snapshotMeta}>
-                  {heartSnapshot.heartRate
-                    ? formatDateTime(heartSnapshot.heartRate.occurredAt)
-                    : "—"}
-                </span>
-              </dd>
-            </div>
-            <div className={styles.snapshotRow}>
-              <dt className={styles.snapshotLabel}>Mean (past hour)</dt>
-              <dd className={styles.snapshotValueBlock}>
-                <span className={styles.snapshotValue}>
-                  {heartSnapshot.meanHeartRate
-                    ? `${formatNumber(heartSnapshot.meanHeartRate.bpm, 1)} bpm`
-                    : "Not enough data"}
-                </span>
-                <span className={styles.snapshotMeta}>
-                  {heartSnapshot.meanHeartRate
-                    ? `${heartSnapshot.meanHeartRate.count} readings`
-                    : "Need 2+ readings"}
-                </span>
-              </dd>
-            </div>
+            <SnapshotRow
+              label="Blood pressure"
+              value={
+                heartSnapshot.bloodPressure
+                  ? formatBloodPressure(heartSnapshot.bloodPressure)
+                  : "Not recorded"
+              }
+              meta={
+                heartSnapshot.bloodPressure
+                  ? formatDateTime(heartSnapshot.bloodPressure.occurredAt)
+                  : undefined
+              }
+            />
+            <SnapshotRow
+              label="Heart rate"
+              value={
+                heartSnapshot.heartRate ? `${heartSnapshot.heartRate.bpm} bpm` : "Not recorded"
+              }
+              meta={
+                heartSnapshot.heartRate
+                  ? formatDateTime(heartSnapshot.heartRate.occurredAt)
+                  : undefined
+              }
+            />
+            <SnapshotRow
+              label="Mean (past hour)"
+              value={
+                heartSnapshot.meanHeartRate
+                  ? `${formatNumber(heartSnapshot.meanHeartRate.bpm, 1)} bpm`
+                  : "Not enough data"
+              }
+              meta={
+                heartSnapshot.meanHeartRate
+                  ? `${heartSnapshot.meanHeartRate.count} readings`
+                  : "Need 2+ readings"
+              }
+            />
+          </dl>
+        </Card>
+        <Card className={styles.snapshotCard}>
+          <div className={styles.cardHeader}>
+            <h3 className={styles.sectionTitle}>Body metrics</h3>
+            <p className={styles.sectionSubtitle}>Latest measurements</p>
+          </div>
+          <dl className={styles.snapshotList}>
+            <SnapshotRow
+              label="Weight"
+              value={
+                bodySnapshot.weight
+                  ? formatWeightForDisplay(
+                      bodySnapshot.weight.value,
+                      bodySnapshot.weight.unit,
+                      displayUnits.weightUnit,
+                    )
+                  : "Not recorded"
+              }
+              meta={
+                bodySnapshot.weight ? formatDateTime(bodySnapshot.weight.occurredAt) : undefined
+              }
+            />
+            <SnapshotRow
+              label="Height"
+              value={
+                bodySnapshot.height
+                  ? formatHeightForDisplay(
+                      normalizeStoredHeightInches(
+                        bodySnapshot.height.value,
+                        bodySnapshot.height.unit,
+                      ),
+                      displayUnits.heightUnit,
+                    )
+                  : "Not recorded"
+              }
+              meta={
+                bodySnapshot.height ? formatDateTime(bodySnapshot.height.occurredAt) : undefined
+              }
+            />
+            <SnapshotRow
+              label="BMI"
+              value={
+                typeof bodySnapshot.bmi === "number"
+                  ? `${formatNumber(bodySnapshot.bmi, 1)} kg/m²`
+                  : "Need weight and height"
+              }
+              meta={
+                typeof bodySnapshot.bmi === "number"
+                  ? "Based on latest weight and height"
+                  : undefined
+              }
+            />
           </dl>
         </Card>
       </div>
@@ -353,9 +406,116 @@ function formatBloodPressure(bloodPressure: BloodPressureSnapshot): string {
   return `${Math.round(bloodPressure.systolic)}/${Math.round(bloodPressure.diastolic)} mmHg`;
 }
 
+interface WeightSnapshot {
+  value: number;
+  unit: WeightUnit;
+  occurredAt: number;
+}
+
+interface HeightSnapshot {
+  value: number;
+  unit: HeightUnit | "in";
+  occurredAt: number;
+}
+
+interface BodySnapshot {
+  weight?: WeightSnapshot;
+  height?: HeightSnapshot;
+  bmi?: number;
+}
+
+function buildBodySnapshot(entries: Entry[]): BodySnapshot {
+  const weightEntry = entries.find((entry) => entry.type === "weight");
+  const heightEntry = entries.find((entry) => entry.type === "height");
+
+  const weight = normalizeWeight(weightEntry);
+  const height = normalizeHeight(heightEntry);
+  const bmi = weight && height ? computeBmi(weight, height) : undefined;
+
+  return { weight, height, bmi };
+}
+
+function normalizeWeight(entry: Entry | undefined): WeightSnapshot | undefined {
+  if (!entry || entry.type !== "weight") {
+    return undefined;
+  }
+
+  const value = getNumericFieldFromData(entry.data, "value");
+  const unit = resolveWeightUnit(entry.data.unit);
+  if (!Number.isFinite(value) || !unit) {
+    return undefined;
+  }
+
+  return {
+    value,
+    unit,
+    occurredAt: entry.occurredAt,
+  };
+}
+
+function resolveWeightUnit(value: unknown): WeightUnit | undefined {
+  return value === "kg" || value === "lbs" ? value : undefined;
+}
+
+function normalizeHeight(entry: Entry | undefined): HeightSnapshot | undefined {
+  if (!entry || entry.type !== "height") {
+    return undefined;
+  }
+
+  const value = getNumericFieldFromData(entry.data, "value");
+  const unit = resolveHeightUnit(entry.data.unit);
+  if (!Number.isFinite(value) || !unit) {
+    return undefined;
+  }
+
+  return {
+    value,
+    unit,
+    occurredAt: entry.occurredAt,
+  };
+}
+
+function resolveHeightUnit(value: unknown): HeightUnit | "in" | undefined {
+  if (value === "cm" || value === "ft_in" || value === "in") {
+    return value;
+  }
+  return undefined;
+}
+
+const METRES_PER_INCH = 0.0254;
+
+function computeBmi(weight: WeightSnapshot, height: HeightSnapshot): number | undefined {
+  const weightKg = convertWeightValue(weight.value, weight.unit, "kg");
+  const heightInches = normalizeStoredHeightInches(height.value, height.unit);
+  if (!Number.isFinite(weightKg) || !Number.isFinite(heightInches) || heightInches <= 0) {
+    return undefined;
+  }
+
+  const heightMetres = heightInches * METRES_PER_INCH;
+  return weightKg / (heightMetres * heightMetres);
+}
+
 function formatDateTime(timestamp: number): string {
   return new Intl.DateTimeFormat(undefined, {
     dateStyle: "medium",
     timeStyle: "short",
   }).format(new Date(timestamp));
+}
+
+interface SnapshotRowProps {
+  label: string;
+  value: string;
+  meta?: string;
+}
+
+function SnapshotRow({ label, value, meta }: SnapshotRowProps) {
+  return (
+    <div className={styles.snapshotRow}>
+      <dt className={styles.snapshotLabel}>{label}</dt>
+      <dd className={styles.snapshotValueBlock}>
+        <span className={styles.snapshotValue}>{value}</span>
+        <span className={styles.snapshotMeta}>{meta ?? "—"}</span>
+      </dd>
+    </div>
+  );
 }
