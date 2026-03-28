@@ -3,7 +3,6 @@ import {
   Brain,
   HeartPulse,
   Pill,
-  Plus,
   Ruler,
   Scale,
   StickyNote,
@@ -86,13 +85,6 @@ export function DashboardPage() {
           to="/log?type=height"
         />
         <SummaryLinkCard
-          icon={Brain}
-          label="Cognitive Tests"
-          value={String(cognitiveTestCount)}
-          detail="completed today"
-          to="/tests"
-        />
-        <SummaryLinkCard
           icon={UtensilsCrossed}
           label="Meals"
           value={String(mealCount)}
@@ -106,20 +98,13 @@ export function DashboardPage() {
           detail="logged today"
           to="/log?type=note"
         />
-        <SummaryLinkCard icon={Plus} label="+ Add entry" value="" detail="" to="/log" accent />
-      </div>
-
-      <div className={styles.quickActionsWrap}>
-        <h3 className={styles.sectionTitle}>Quick actions</h3>
-        <div className={styles.quickActionsGrid}>
-          <QuickActionLink icon={Pill} label="Medication" to="/log?type=medication" />
-          <QuickActionLink icon={HeartPulse} label="Blood Pressure" to="/log?type=blood-pressure" />
-          <QuickActionLink icon={Scale} label="Weight" to="/log?type=weight" />
-          <QuickActionLink icon={Ruler} label="Height" to="/log?type=height" />
-          <QuickActionLink icon={Brain} label="Cognitive Test" to="/tests" />
-          <QuickActionLink icon={UtensilsCrossed} label="Meal" to="/log?type=meal" />
-          <QuickActionLink icon={StickyNote} label="Note" to="/log?type=note" />
-        </div>
+        <SummaryLinkCard
+          icon={Brain}
+          label="Cognitive Tests"
+          value={String(cognitiveTestCount)}
+          detail="completed today"
+          to="/tests"
+        />
       </div>
 
       {shouldShowPkChart && latestDrugProfile ? (
@@ -152,7 +137,6 @@ interface SummaryStatCardProps {
   value: string;
   detail: string;
   to: string;
-  accent?: boolean;
 }
 
 function SummaryLinkCard({
@@ -161,11 +145,10 @@ function SummaryLinkCard({
   value,
   detail,
   to,
-  accent = false,
 }: SummaryStatCardProps) {
   return (
     <Link to={to} className={styles.summaryLink}>
-      <Card className={`${styles.statCard} ${accent ? styles.addCard : ""}`}>
+      <Card className={styles.statCard}>
         <div className={styles.statHeader}>
           <Icon className={styles.statIcon} aria-hidden="true" />
           <p className={styles.statLabel}>{label}</p>
@@ -173,21 +156,6 @@ function SummaryLinkCard({
         {value ? <p className={styles.statValue}>{value}</p> : null}
         {detail ? <p className={styles.statDetail}>{detail}</p> : null}
       </Card>
-    </Link>
-  );
-}
-
-interface QuickActionLinkProps {
-  icon: LucideIcon;
-  label: string;
-  to: string;
-}
-
-function QuickActionLink({ icon: Icon, label, to }: QuickActionLinkProps) {
-  return (
-    <Link to={to} className={styles.quickAction}>
-      <Icon className={styles.quickActionIcon} aria-hidden="true" />
-      <span className={styles.quickActionLabel}>{label}</span>
     </Link>
   );
 }
