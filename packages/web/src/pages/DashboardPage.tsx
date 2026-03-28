@@ -18,6 +18,12 @@ import {
   PkCurveChart,
   type PkDoseMarker,
 } from "@/features/pharmacokinetics/PkCurveChart";
+import {
+  formatHeightForDisplay,
+  formatWeightForDisplay,
+  type GlobalDisplaySettings,
+  resolveGlobalDisplaySettings,
+} from "@/features/settings/measurement";
 import type { Drug, Entry } from "@/types/metrics";
 import styles from "@/pages/DashboardPage.module.css";
 
@@ -27,6 +33,7 @@ export function DashboardPage() {
   const entries = useEntries();
   const customDrugs = useCustomDrugs();
   const availableDrugs = [...DRUG_LIBRARY, ...customDrugs];
+  const displaySettings: GlobalDisplaySettings = resolveGlobalDisplaySettings();
   const todayEntries = entries.filter((entry) => isToday(entry.occurredAt));
   const recentEntries = todayEntries.slice(0, MAX_RECENT_ENTRIES);
   const medicationCount = todayEntries.filter((entry) => entry.type === "medication").length;
@@ -63,9 +70,16 @@ export function DashboardPage() {
         <SummaryLinkCard
           icon={Scale}
           label="Weight"
-          value={formatLatestWeight(todayEntries)}
+          value={formatLatestWeight(todayEntries, displaySettings)}
           detail="latest today"
           to="/log?type=weight"
+        />
+        <SummaryLinkCard
+          icon={Ruler}
+          label="Height"
+          value={formatLatestHeight(todayEntries, displaySettings)}
+          detail="latest"
+          to="/log?type=height"
         />
         <SummaryLinkCard
           icon={Brain}
@@ -208,7 +222,10 @@ function formatLatestBloodPressure(entries: Entry[]): string {
   return `${Math.round(systolic)}/${Math.round(diastolic)}`;
 }
 
-function formatLatestWeight(entries: Entry[]): string {
+function formatLatestWeight(
+  entries: Entry[],
+  displaySettings: GlobalDisplaySettings,
+): string {
   const latest = entries.find((entry) => entry.type === "weight");
   if (!latest) {
     return "—";
@@ -216,11 +233,28 @@ function formatLatestWeight(entries: Entry[]): string {
 
   const value = getNumericField(latest, "value");
   const unit = getStringField(latest, "unit");
-  if (value === undefined || !unit) {
+  if (value === undefined) {
     return "—";
   }
 
-  return `${value} ${unit}`;
+  return formatWeightForDisplay(value, unit, displaySettings.weightUnit);
+}
+
+function formatLatestHeight(
+  entries: Entry[],
+  displaySettings: GlobalDisplaySettings,
+): string {
+  const latest = entries.find((entry) => entry.type === "height");
+  if (!latest) {
+    return "—";
+  }
+
+  const valueInInches = getNumericField(latest, "value");
+  if (valueInInches === undefined) {
+    return "—";
+  }
+
+  return formatHeightForDisplay(valueInInches, displaySettings.heightUnit);
 }
 
 function getNumericField(entry: Entry, field: string): number | undefined {

@@ -5,7 +5,7 @@ import { Input } from "@/components/Input/Input";
 import { Select } from "@/components/Select/Select";
 import { useEntries, useProfile } from "@/db/hooks";
 import { setProfileField } from "@/db/operations";
-import type { HeightUnit } from "@/types/metrics";
+import { formatHeightFromInches, formatWeight } from "@/features/settings/measurement";
 import styles from "@/features/profile/ProfilePage.module.css";
 
 const SEX_OPTIONS = [
@@ -15,13 +15,9 @@ const SEX_OPTIONS = [
   { value: "other", label: "Other" },
 ];
 
-const HEIGHT_UNIT_OPTIONS: Array<{ value: HeightUnit; label: string }> = [
-  { value: "cm", label: "cm" },
-  { value: "ft_in", label: "ft+in" },
-];
-
 export function ProfilePage() {
   const profile = useProfile();
+  const displayUnits = profile.measurementUnits ?? { weight: "kg", height: "cm" };
   const weightEntries = useEntries("weight");
   const heightEntries = useEntries("height");
 
@@ -56,64 +52,43 @@ export function ProfilePage() {
       </Card>
 
       <Card className={styles.card}>
-        <h3 className={styles.sectionTitle}>Units</h3>
-        <div className={styles.formFields}>
-          <span className={styles.fieldLabel}>Height unit</span>
-          <div className={styles.unitControls} role="radiogroup" aria-label="Height unit">
-            {HEIGHT_UNIT_OPTIONS.map((option) => (
-              <button
-                key={option.value}
-                type="button"
-                className={`${styles.unitButton} ${
-                  (profile.heightUnit ?? "cm") === option.value ? styles.unitButtonActive : ""
-                }`}
-                aria-pressed={(profile.heightUnit ?? "cm") === option.value}
-                onClick={() => void setProfileField("heightUnit", option.value)}
-              >
-                {option.label}
-              </button>
-            ))}
-          </div>
-        </div>
-      </Card>
-
-      <Card className={styles.card}>
         <h3 className={styles.sectionTitle}>Latest measurements</h3>
         <dl className={styles.measurementList}>
-          <div className={styles.measurementRow}>
-            <dt className={styles.measurementLabel}>Weight</dt>
-            <dd className={styles.measurementValueBlock}>
-              <span className={styles.measurementValue}>
-                {latestWeight
-                  ? `${latestWeight.value} ${latestWeight.unit ?? ""}`.trim()
-                  : "Not recorded"}
-              </span>
-              <span className={styles.measurementMeta}>
-                {latestWeight
-                  ? `Last recorded ${formatDateTime(latestWeight.recordedAt)}`
-                  : "Last recorded —"}
-              </span>
-            </dd>
-          </div>
-          <div className={styles.measurementRow}>
-            <dt className={styles.measurementLabel}>Height</dt>
-            <dd className={styles.measurementValueBlock}>
-              <span className={styles.measurementValue}>
-                {latestHeight
-                  ? `${latestHeight.value} ${latestHeight.unit ?? ""}`.trim()
-                  : "Not recorded"}
-              </span>
-              <span className={styles.measurementMeta}>
-                {latestHeight
-                  ? `Last recorded ${formatDateTime(latestHeight.recordedAt)}`
-                  : "Last recorded —"}
-              </span>
-            </dd>
-          </div>
+          <Link className={styles.measurementRowLink} to="/log?type=weight">
+            <div className={styles.measurementRow}>
+              <dt className={styles.measurementLabel}>Weight</dt>
+              <dd className={styles.measurementValueBlock}>
+                <span className={styles.measurementValue}>
+                  {latestWeight
+                    ? formatWeight(latestWeight.value, latestWeight.unit, displayUnits.weight)
+                    : "Not recorded"}
+                </span>
+                <span className={styles.measurementMeta}>
+                  {latestWeight
+                    ? `Last recorded ${formatDateTime(latestWeight.recordedAt)}`
+                    : "Last recorded —"}
+                </span>
+              </dd>
+            </div>
+          </Link>
+          <Link className={styles.measurementRowLink} to="/log?type=height">
+            <div className={styles.measurementRow}>
+              <dt className={styles.measurementLabel}>Height</dt>
+              <dd className={styles.measurementValueBlock}>
+                <span className={styles.measurementValue}>
+                  {latestHeight
+                    ? formatHeightFromInches(latestHeight.valueInches, displayUnits.height)
+                    : "Not recorded"}
+                </span>
+                <span className={styles.measurementMeta}>
+                  {latestHeight
+                    ? `Last recorded ${formatDateTime(latestHeight.recordedAt)}`
+                    : "Last recorded —"}
+                </span>
+              </dd>
+            </div>
+          </Link>
         </dl>
-        <Link className={styles.logHeightLink} to="/log?type=height">
-          Log new height measurement
-        </Link>
       </Card>
     </section>
   );
@@ -133,7 +108,8 @@ async function handleSexChange(value: string): Promise<void> {
 }
 
 interface LatestMeasurement {
-  value: number;
+  valueInches: number;
+  value?: number;
   unit?: string;
   recordedAt: number;
 }
@@ -154,6 +130,12 @@ function getLatestMeasurement(
 
   const unit = typeof latestEntry.data.unit === "string" ? latestEntry.data.unit : undefined;
   return {
+    valueInches:
+      unit === "cm"
+        ? value / 2.54
+        : unit === "ft_in"
+          ? value * 12
+          : value,
     value,
     unit,
     recordedAt: latestEntry.occurredAt,

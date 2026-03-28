@@ -100,7 +100,7 @@ export function useProfile(): ProfileSettings {
       const [dateOfBirth, sex, heightUnit] = await Promise.all([
         db.settings.get("dateOfBirth"),
         db.settings.get("sex"),
-        db.settings.get("heightUnit"),
+        db.settings.get("heightDisplayUnit"),
       ]);
 
       return {

@@ -15,6 +15,7 @@ import { Card } from "@/components/Card/Card";
 import { Select } from "@/components/Select/Select";
 import { BloodPressureTrendChart, WeightTrendChart } from "@/components/Chart/Chart";
 import { useEntries } from "@/db/hooks";
+import { getDisplayWeightValue, resolveDisplayWeightUnit } from "@/features/settings/measurement";
 import type { Entry } from "@/types/metrics";
 import styles from "@/pages/TrendsPage.module.css";
 
@@ -323,11 +324,20 @@ function buildBloodPressureSeries(entries: Entry[]): BloodPressurePoint[] {
 function buildWeightSeries(entries: Entry[]): WeightPoint[] {
   return entries
     .filter((entry) => entry.type === "weight")
-    .map((entry) => ({
-      occurredAt: entry.occurredAt,
-      label: formatChartLabel(entry.occurredAt),
-      value: asNumber((entry.data as Record<string, unknown>).value) ?? Number.NaN,
-    }))
+    .map((entry) => {
+      const data = entry.data as Record<string, unknown>;
+      const storedUnit = asWeightUnit(data.unit);
+      const rawValue = asNumber(data.value);
+      const value =
+        rawValue === undefined
+          ? Number.NaN
+          : getDisplayWeightValue(rawValue, storedUnit, resolveDisplayWeightUnit());
+      return {
+        occurredAt: entry.occurredAt,
+        label: formatChartLabel(entry.occurredAt),
+        value,
+      };
+    })
     .filter((point) => Number.isFinite(point.value))
     .sort((left, right) => left.occurredAt - right.occurredAt);
 }
@@ -935,6 +945,10 @@ function asNumber(value: unknown): number | undefined {
 
 function asString(value: unknown): string | undefined {
   return typeof value === "string" ? value : undefined;
+}
+
+function asWeightUnit(value: unknown): "kg" | "lbs" | undefined {
+  return value === "kg" || value === "lbs" ? value : undefined;
 }
 
 function avg(values: number[]): number {

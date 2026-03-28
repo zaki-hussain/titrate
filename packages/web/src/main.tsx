@@ -4,11 +4,12 @@ import { registerSW } from "virtual:pwa-register";
 import App from "./App";
 import { requestPersistentStorage } from "@/db/database";
 import "@/styles/global.css";
-import { initializeStoredAccent } from "@/features/settings/theme";
+import { initializeStoredTheme, initializeStoredAccent } from "@/features/settings/theme";
 
 registerSW({ immediate: true });
 
 void requestPersistentStorage();
+void initializeStoredTheme();
 void initializeStoredAccent();
 
 createRoot(document.getElementById("root")!).render(

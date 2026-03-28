@@ -9,6 +9,13 @@ import {
   UtensilsCrossed,
 } from "lucide-react";
 import type { Entry } from "@/types/metrics";
+import {
+  formatHeightForDisplay,
+  formatWeightForDisplay,
+  type GlobalHeightUnit,
+  type WeightUnitLike,
+} from "@/features/settings/measurement";
+import { useSetting } from "@/db/hooks";
 import styles from "@/components/EntryCard/EntryCard.module.css";
 
 interface EntryCardProps {
@@ -16,7 +23,11 @@ interface EntryCardProps {
 }
 
 export function EntryCard({ entry }: EntryCardProps) {
-  const content = describeEntry(entry);
+  const displayWeightUnitSetting = useSetting<WeightUnitLike>("weightUnit");
+  const displayHeightUnitSetting = useSetting<GlobalHeightUnit>("heightUnit");
+  const displayWeightUnit = displayWeightUnitSetting?.value ?? "kg";
+  const displayHeightUnit = displayHeightUnitSetting?.value ?? "cm";
+  const content = describeEntry(entry, displayWeightUnit, displayHeightUnit);
 
   return (
     <Link to={`/entry/${entry.id}`} className={styles.cardLink}>
@@ -43,7 +54,11 @@ export function EntryCard({ entry }: EntryCardProps) {
   );
 }
 
-function describeEntry(entry: Entry): {
+function describeEntry(
+  entry: Entry,
+  displayWeightUnit: WeightUnitLike,
+  displayHeightUnit: GlobalHeightUnit,
+): {
   Icon: typeof Pill;
   primary: string;
   secondary: string;
@@ -82,21 +97,22 @@ function describeEntry(entry: Entry): {
 
   if (entry.type === "weight") {
     const value = asNumber(data.value);
-    const unit = asString(data.unit);
+    const unit = asString(data.unit) as WeightUnitLike | undefined;
+    const display = formatWeightForDisplay(value, unit, displayWeightUnit);
     return {
       Icon: Scale,
-      primary: typeof value === "number" && unit ? `${value} ${unit}` : "Weight",
+      primary: display ?? "Weight",
       secondary: "Weight entry",
     };
   }
 
   if (entry.type === "height") {
-    const value = asNumber(data.value);
-    const unit = asString(data.unit);
+    const inches = asNumber(data.value);
+    const display = formatHeightForDisplay(inches, displayHeightUnit);
     const source = asString(data.source);
     return {
       Icon: Ruler,
-      primary: typeof value === "number" && unit ? `${value} ${unit}` : "Height",
+      primary: display ?? "Height",
       secondary: source ? `Source: ${source}` : "Height entry",
     };
   }

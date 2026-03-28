@@ -11,7 +11,7 @@
 
 ## Colour System
 
-All colours are CSS Custom Properties on `:root`. Theme switching (dark/light, accent) mutates these properties at runtime — zero React re-rendering required.
+All colours are CSS Custom Properties on `:root`. Theme switching (system/light/dark + accent) mutates these properties at runtime — zero React re-rendering required.
 
 ### Dark Theme (Default)
 
@@ -48,9 +48,9 @@ All colours are CSS Custom Properties on `:root`. Theme switching (dark/light, a
 }
 ```
 
-### Light Theme (Future)
+### Light Theme
 
-A light theme inverts the background/text tiers. It is defined as a parallel set of values and activated by adding a `data-theme="light"` attribute to `<html>`. The accent and semantic colours remain largely the same (darkened slightly for contrast on white).
+A light theme inverts the background/text tiers. It is activated by adding a `data-theme="light"` attribute to `<html>`. The accent and semantic colours remain largely the same (darkened slightly for contrast on white).
 
 ```css
 [data-theme="light"] {
@@ -92,6 +92,16 @@ Suggested palette:
 | Sage | `#7a9a6c` | Earthy, natural |
 
 The selected accent colour is persisted in the `settings` IndexedDB table under key `accentColor`.
+
+### Theme Mode State
+
+Theme mode is persisted in settings under key `theme` with:
+
+- `system` (default)
+- `light`
+- `dark`
+
+When mode is `system`, the app resolves the active theme from `prefers-color-scheme: dark`; if OS/browser preference is unavailable, it falls back to `dark`.
 
 ---
 

@@ -1,6 +1,6 @@
 import type { HeightUnit, Molecule, WeightUnit } from "@/types/metrics";
 
-export type ThemeMode = "dark" | "light";
+export type ThemeMode = "system" | "light" | "dark";
 
 export interface LastMedicationSetting {
   molecule?: Molecule;
@@ -22,12 +22,12 @@ export interface ProfileSettings {
 export interface Settings {
   accentColor?: string;
   weightUnit?: WeightUnit;
+  heightUnit?: HeightUnit;
   theme?: ThemeMode;
   lastMedication?: LastMedicationSetting;
   lastSyncTimestamp?: number;
   dateOfBirth?: string;
   sex?: "male" | "female" | "other";
-  heightUnit?: HeightUnit;
 }
 
 export interface SettingRecord<TValue = unknown> {
