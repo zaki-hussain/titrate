@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import {
+  Activity,
   Pill,
   HeartPulse,
   Scale,
@@ -10,6 +11,7 @@ import {
 import { useSearchParams } from "react-router-dom";
 import { Card } from "@/components/Card/Card";
 import { BloodPressureForm } from "@/features/blood-pressure/BloodPressureForm";
+import { HeartRateForm } from "@/features/heart-rate/HeartRateForm";
 import { HeightForm } from "@/features/height/HeightForm";
 import { MedicationForm } from "@/features/medications/MedicationForm";
 import { MealForm } from "@/features/meals/MealForm";
@@ -20,6 +22,7 @@ import styles from "@/pages/LogEntryPage.module.css";
 type LogMetricType =
   | "medication"
   | "blood-pressure"
+  | "heart-rate"
   | "weight"
   | "height"
   | "meal"
@@ -34,6 +37,7 @@ interface MetricOption {
 const METRIC_OPTIONS: MetricOption[] = [
   { id: "medication", label: "Medication", Icon: Pill },
   { id: "blood-pressure", label: "Blood Pressure", Icon: HeartPulse },
+  { id: "heart-rate", label: "Heart Rate", Icon: Activity },
   { id: "weight", label: "Weight", Icon: Scale },
   { id: "height", label: "Height", Icon: Ruler },
   { id: "meal", label: "Meal", Icon: UtensilsCrossed },
@@ -91,6 +95,7 @@ export function LogEntryPage() {
       <section className={styles.formPanel} aria-label={`${selectedMetricLabel} form`}>
         {selectedMetric === "medication" ? <MedicationForm /> : null}
         {selectedMetric === "blood-pressure" ? <BloodPressureForm /> : null}
+        {selectedMetric === "heart-rate" ? <HeartRateForm /> : null}
         {selectedMetric === "weight" ? <WeightForm /> : null}
         {selectedMetric === "height" ? <HeightForm /> : null}
         {selectedMetric === "meal" ? <MealForm /> : null}
@@ -103,6 +108,7 @@ export function LogEntryPage() {
 function parseMetricType(value: string | null): LogMetricType {
   if (
     value === "blood-pressure" ||
+    value === "heart-rate" ||
     value === "weight" ||
     value === "height" ||
     value === "meal" ||

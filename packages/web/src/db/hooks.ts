@@ -12,6 +12,7 @@ import type {
   WeightUnit,
 } from "@/types/metrics";
 import type { ProfileSettings, SettingRecord } from "@/types/settings";
+import { extractSourceFromData, mergeSources } from "@/utils/sources";
 
 export function useEntries(type?: string, from?: number, to?: number): Entry[] {
   return useLiveQuery(
@@ -138,5 +139,26 @@ export function useGlobalUnits(): { weightUnit: WeightUnit; heightUnit: HeightUn
     },
     [],
     { weightUnit: "kg", heightUnit: "cm" },
+  );
+}
+
+export function useMeasurementSources(
+  types: string[] = ["blood-pressure", "heart-rate", "weight"],
+): string[] {
+  const normalizedTypes = [...types].sort();
+  const typeKey = normalizedTypes.join("|");
+
+  return useLiveQuery(
+    async () => {
+      const rows = await db.entries.where("type").anyOf(normalizedTypes).toArray();
+      const sources = rows
+        .filter((entry) => !entry.deletedAt)
+        .map((entry) => extractSourceFromData(entry.data))
+        .filter((value): value is string => Boolean(value));
+
+      return mergeSources(sources);
+    },
+    [typeKey],
+    [],
   );
 }

@@ -3,8 +3,10 @@ import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/Button/Button";
 import { Input } from "@/components/Input/Input";
 import { Select, type SelectOption } from "@/components/Select/Select";
+import { useMeasurementSources } from "@/db/hooks";
 import { createEntry } from "@/db/operations";
 import type { BloodPressureArm, BloodPressurePosition } from "@/types/metrics";
+import { normalizeSourceInput } from "@/utils/sources";
 import styles from "@/features/blood-pressure/BloodPressureForm.module.css";
 
 const ARM_OPTIONS: Array<SelectOption & { value: BloodPressureArm }> = [
@@ -26,10 +28,12 @@ interface BloodPressureFormErrors {
 
 export function BloodPressureForm() {
   const navigate = useNavigate();
+  const knownSources = useMeasurementSources();
 
   const [systolic, setSystolic] = useState("");
   const [diastolic, setDiastolic] = useState("");
   const [pulse, setPulse] = useState("");
+  const [source, setSource] = useState("");
   const [arm, setArm] = useState("");
   const [position, setPosition] = useState("");
   const [occurredAt, setOccurredAt] = useState(toDateTimeLocalString(new Date()));
@@ -63,16 +67,32 @@ export function BloodPressureForm() {
 
     try {
       setIsSaving(true);
+      const normalizedSource = normalizeSourceInput(source);
+      const pulseReading =
+        typeof pulseValue === "number" && Number.isFinite(pulseValue) && pulseValue > 0
+          ? pulseValue
+          : undefined;
+      const heartRateEntry =
+        pulseReading !== undefined
+          ? await createEntry({
+              type: "heart-rate",
+              occurredAt: occurredAtTimestamp,
+              data: {
+                bpm: pulseReading,
+                source: normalizedSource,
+              },
+            })
+          : undefined;
+
       await createEntry({
         type: "blood-pressure",
         occurredAt: occurredAtTimestamp,
         data: {
           systolic: systolicValue,
           diastolic: diastolicValue,
-          pulse:
-            typeof pulseValue === "number" && Number.isFinite(pulseValue) && pulseValue > 0
-              ? pulseValue
-              : undefined,
+          pulse: pulseReading,
+          pulseEntryId: heartRateEntry?.id,
+          source: normalizedSource,
           arm: isBloodPressureArm(arm) ? arm : undefined,
           position: isBloodPressurePosition(position) ? position : undefined,
           notes: notes.trim() || undefined,
@@ -148,6 +168,15 @@ export function BloodPressureForm() {
         error={errors.occurredAt}
       />
       <p className={styles.helperText}>Defaults to now. You can edit if logging later.</p>
+
+      <Input
+        label="Source (optional)"
+        value={source}
+        onChange={setSource}
+        placeholder="Cuff or device"
+        suggestions={knownSources}
+        autoComplete="off"
+      />
 
       <div className={styles.notesField}>
         <label className={styles.notesLabel} htmlFor="blood-pressure-notes">

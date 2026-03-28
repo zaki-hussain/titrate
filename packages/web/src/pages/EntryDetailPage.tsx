@@ -5,8 +5,14 @@ import { Button } from "@/components/Button/Button";
 import { ConfirmModal } from "@/components/ConfirmModal/ConfirmModal";
 import { Input } from "@/components/Input/Input";
 import { Select } from "@/components/Select/Select";
-import { useEntry, useGlobalUnits } from "@/db/hooks";
-import { deleteEntry, updateEntry } from "@/db/operations";
+import { useEntry, useGlobalUnits, useMeasurementSources } from "@/db/hooks";
+import {
+  createEntry,
+  deleteEntry,
+  removePulseLink,
+  syncBloodPressurePulseFromHeartRate,
+  updateEntry,
+} from "@/db/operations";
 import {
   convertWeightValue,
   formatHeightFromInches,
@@ -20,6 +26,7 @@ import type {
   HeightSource,
   MedicationDoseUnit,
 } from "@/types/metrics";
+import { normalizeSourceInput } from "@/utils/sources";
 import styles from "@/pages/EntryDetailPage.module.css";
 
 const BP_ARM_OPTIONS = [
@@ -54,14 +61,23 @@ interface BloodPressureEditState {
   systolic: string;
   diastolic: string;
   pulse: string;
+  source: string;
   arm: "" | BloodPressureArm;
   position: "" | BloodPressurePosition;
   occurredAt: string;
   notes: string;
 }
 
+interface HeartRateEditState {
+  bpm: string;
+  source: string;
+  occurredAt: string;
+  notes: string;
+}
+
 interface WeightEditState {
   value: string;
+  source: string;
   occurredAt: string;
   notes: string;
 }
@@ -85,6 +101,7 @@ interface NoteEditState {
 type EditState =
   | { kind: "medication"; value: MedicationEditState }
   | { kind: "blood-pressure"; value: BloodPressureEditState }
+  | { kind: "heart-rate"; value: HeartRateEditState }
   | { kind: "weight"; value: WeightEditState }
   | { kind: "height"; value: HeightEditState }
   | { kind: "note"; value: NoteEditState };
@@ -94,6 +111,7 @@ export function EntryDetailPage() {
   const { id = "" } = useParams();
   const entry = useEntry(id);
   const globalUnits = useGlobalUnits();
+  const measurementSources = useMeasurementSources();
 
   const [isEditing, setIsEditing] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
@@ -142,8 +160,20 @@ export function EntryDetailPage() {
           diastolic:
             typeof record.diastolic === "number" ? String(record.diastolic) : "",
           pulse: typeof record.pulse === "number" ? String(record.pulse) : "",
+          source: normalizeSourceInput(getString(record.source)) ?? "",
           arm: isBloodPressureArm(record.arm) ? record.arm : "",
           position: isBloodPressurePosition(record.position) ? record.position : "",
+          occurredAt: toDateTimeLocalString(new Date(entry.occurredAt)),
+          notes: typeof record.notes === "string" ? record.notes : "",
+        },
+      });
+    } else if (entry.type === "heart-rate") {
+      const record = entry.data as Record<string, unknown>;
+      setEditState({
+        kind: "heart-rate",
+        value: {
+          bpm: typeof record.bpm === "number" ? String(record.bpm) : getDisplayValue(record.bpm),
+          source: normalizeSourceInput(getString(record.source)) ?? "",
           occurredAt: toDateTimeLocalString(new Date(entry.occurredAt)),
           notes: typeof record.notes === "string" ? record.notes : "",
         },
@@ -159,6 +189,7 @@ export function EntryDetailPage() {
             value !== undefined && unit
               ? formatWeightForUnit(value, unit, globalUnits.weightUnit)
               : "",
+          source: normalizeSourceInput(getString(record.source)) ?? "",
           occurredAt: toDateTimeLocalString(new Date(entry.occurredAt)),
           notes: typeof record.notes === "string" ? record.notes : "",
         },
@@ -239,6 +270,7 @@ export function EntryDetailPage() {
         const pulse = editState.value.pulse
           ? Number.parseInt(editState.value.pulse, 10)
           : undefined;
+        const source = normalizeSourceInput(editState.value.source);
         if (
           !Number.isFinite(systolic) ||
           !Number.isFinite(diastolic) ||
@@ -248,16 +280,73 @@ export function EntryDetailPage() {
           return;
         }
 
+        const existingPulseEntryId =
+          entry.type === "blood-pressure"
+            ? getString((entry.data as Record<string, unknown>).pulseEntryId)
+            : "";
+        const hasPulse = Number.isFinite(pulse ?? Number.NaN) && (pulse ?? 0) > 0;
+        let nextPulseEntryId = existingPulseEntryId;
+
+        if (hasPulse && typeof pulse === "number") {
+          if (nextPulseEntryId) {
+            await updateEntry(nextPulseEntryId, {
+              occurredAt: occurredAtTimestamp,
+              data: {
+                bpm: pulse,
+                source,
+              },
+            });
+          } else {
+            const heartRateEntry = await createEntry({
+              type: "heart-rate",
+              occurredAt: occurredAtTimestamp,
+              data: {
+                bpm: pulse,
+                source,
+              },
+            });
+            nextPulseEntryId = heartRateEntry.id;
+          }
+        }
+
+        if (!hasPulse && nextPulseEntryId) {
+          await removePulseLink(nextPulseEntryId);
+          await deleteEntry(nextPulseEntryId);
+          nextPulseEntryId = "";
+        }
+
         await updateEntry(entry.id, {
           occurredAt: occurredAtTimestamp,
           data: {
             systolic,
             diastolic,
-            pulse: Number.isFinite(pulse ?? Number.NaN) ? pulse : undefined,
+            pulse: hasPulse && typeof pulse === "number" ? pulse : undefined,
+            pulseEntryId: nextPulseEntryId || undefined,
+            source,
             arm: editState.value.arm || undefined,
             position: editState.value.position || undefined,
             notes: editState.value.notes.trim() || undefined,
           },
+        });
+      } else if (editState.kind === "heart-rate") {
+        const bpm = Number.parseInt(editState.value.bpm, 10);
+        const source = normalizeSourceInput(editState.value.source);
+        if (!Number.isFinite(bpm) || bpm <= 0) {
+          return;
+        }
+
+        await updateEntry(entry.id, {
+          occurredAt: occurredAtTimestamp,
+          data: {
+            bpm,
+            source,
+            notes: editState.value.notes.trim() || undefined,
+          },
+        });
+        await syncBloodPressurePulseFromHeartRate(entry.id, {
+          bpm,
+          source: source ?? null,
+          occurredAt: occurredAtTimestamp,
         });
       } else if (editState.kind === "weight") {
         const displayedValue = Number.parseFloat(editState.value.value);
@@ -278,6 +367,7 @@ export function EntryDetailPage() {
           data: {
             value,
             unit: "kg",
+            source: normalizeSourceInput(editState.value.source),
             notes: editState.value.notes.trim() || undefined,
           },
         });
@@ -326,6 +416,16 @@ export function EntryDetailPage() {
   const confirmDelete = async () => {
     try {
       setIsDeleting(true);
+      if (entry.type === "blood-pressure") {
+        const pulseEntryId = getString((entry.data as Record<string, unknown>).pulseEntryId);
+        if (pulseEntryId) {
+          await removePulseLink(pulseEntryId);
+          await deleteEntry(pulseEntryId);
+        }
+      }
+      if (entry.type === "heart-rate") {
+        await removePulseLink(entry.id);
+      }
       await deleteEntry(entry.id);
       navigate("/history");
     } finally {
@@ -381,12 +481,21 @@ export function EntryDetailPage() {
             <BloodPressureEditFields
               value={editState.value}
               onChange={(value) => setEditState({ kind: "blood-pressure", value })}
+              suggestions={measurementSources}
+            />
+          ) : null}
+          {editState?.kind === "heart-rate" ? (
+            <HeartRateEditFields
+              value={editState.value}
+              onChange={(value) => setEditState({ kind: "heart-rate", value })}
+              suggestions={measurementSources}
             />
           ) : null}
           {editState?.kind === "weight" ? (
             <WeightEditFields
               value={editState.value}
               onChange={(value) => setEditState({ kind: "weight", value })}
+              suggestions={measurementSources}
             />
           ) : null}
           {editState?.kind === "height" ? (
@@ -458,6 +567,7 @@ function renderReadOnlyFields(entry: {
       ["Systolic", getDisplayValue(record.systolic)],
       ["Diastolic", getDisplayValue(record.diastolic)],
       ["Pulse", getDisplayValue(record.pulse) || "—"],
+      ["Source", getString(record.source) || "—"],
       ["Arm", getString(record.arm) || "—"],
       ["Position", getString(record.position) || "—"],
       ["Notes", getString(record.notes) || "—"],
@@ -465,6 +575,31 @@ function renderReadOnlyFields(entry: {
     return (
       <div className={styles.fields}>
         <h3 className={styles.metricHeading}>Blood Pressure</h3>
+        {rows.map(([label, value]) => (
+          <div key={label} className={styles.row}>
+            <span className={styles.rowLabel}>{label}</span>
+            <span className={styles.rowValue}>{value || "—"}</span>
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  if (entry.type === "heart-rate") {
+    const record = entry.data;
+    const rows = [
+      [
+        "Heart Rate",
+        getDisplayValue(record.bpm)
+          ? `${getDisplayValue(record.bpm)} bpm`
+          : "—",
+      ],
+      ["Source", getString(record.source) || "—"],
+      ["Notes", getString(record.notes) || "—"],
+    ];
+    return (
+      <div className={styles.fields}>
+        <h3 className={styles.metricHeading}>Heart Rate</h3>
         {rows.map(([label, value]) => (
           <div key={label} className={styles.row}>
             <span className={styles.rowLabel}>{label}</span>
@@ -487,6 +622,7 @@ function renderReadOnlyFields(entry: {
         : "—";
     const rows = [
       ["Weight", displayWeight],
+      ["Source", getString(record.source) || "—"],
       ["Notes", getString(record.notes) || "—"],
     ];
     return (
@@ -625,9 +761,14 @@ const MED_DOSE_UNIT_OPTIONS = [
 interface BloodPressureEditFieldsProps {
   value: BloodPressureEditState;
   onChange: (value: BloodPressureEditState) => void;
+  suggestions: string[];
 }
 
-function BloodPressureEditFields({ value, onChange }: BloodPressureEditFieldsProps) {
+function BloodPressureEditFields({
+  value,
+  onChange,
+  suggestions,
+}: BloodPressureEditFieldsProps) {
   return (
     <div className={styles.formFields}>
       <Input
@@ -653,6 +794,14 @@ function BloodPressureEditFields({ value, onChange }: BloodPressureEditFieldsPro
         onChange={(next) => onChange({ ...value, pulse: next })}
         min={1}
         step={1}
+      />
+      <Input
+        label="Source (optional)"
+        value={value.source}
+        onChange={(next) => onChange({ ...value, source: next })}
+        placeholder="Cuff or device"
+        suggestions={suggestions}
+        autoComplete="off"
       />
       <Select
         label="Arm"
@@ -695,12 +844,64 @@ function BloodPressureEditFields({ value, onChange }: BloodPressureEditFieldsPro
   );
 }
 
+interface HeartRateEditFieldsProps {
+  value: HeartRateEditState;
+  onChange: (value: HeartRateEditState) => void;
+  suggestions: string[];
+}
+
+function HeartRateEditFields({
+  value,
+  onChange,
+  suggestions,
+}: HeartRateEditFieldsProps) {
+  return (
+    <div className={styles.formFields}>
+      <Input
+        label="Heart Rate"
+        type="number"
+        value={value.bpm}
+        onChange={(next) => onChange({ ...value, bpm: next })}
+        min={1}
+        step={1}
+      />
+      <Input
+        label="Source (optional)"
+        value={value.source}
+        onChange={(next) => onChange({ ...value, source: next })}
+        placeholder="Device or method"
+        suggestions={suggestions}
+        autoComplete="off"
+      />
+      <Input
+        label="Time"
+        type="datetime-local"
+        value={value.occurredAt}
+        onChange={(next) => onChange({ ...value, occurredAt: next })}
+      />
+      <div className={styles.notesField}>
+        <label className={styles.notesLabel} htmlFor="edit-heart-rate-notes">
+          Notes
+        </label>
+        <textarea
+          id="edit-heart-rate-notes"
+          className={styles.notesInput}
+          value={value.notes}
+          onChange={(event) => onChange({ ...value, notes: event.target.value })}
+          rows={3}
+        />
+      </div>
+    </div>
+  );
+}
+
 interface WeightEditFieldsProps {
   value: WeightEditState;
   onChange: (value: WeightEditState) => void;
+  suggestions: string[];
 }
 
-function WeightEditFields({ value, onChange }: WeightEditFieldsProps) {
+function WeightEditFields({ value, onChange, suggestions }: WeightEditFieldsProps) {
   return (
     <div className={styles.formFields}>
       <Input
@@ -710,6 +911,14 @@ function WeightEditFields({ value, onChange }: WeightEditFieldsProps) {
         onChange={(next) => onChange({ ...value, value: next })}
         min={0}
         step={0.01}
+      />
+      <Input
+        label="Source (optional)"
+        value={value.source}
+        onChange={(next) => onChange({ ...value, source: next })}
+        placeholder="Scale or device"
+        suggestions={suggestions}
+        autoComplete="off"
       />
       <Input
         label="Time"
@@ -912,6 +1121,10 @@ function buildDeleteSummary(entry: {
     const systolic = getDisplayValue(entry.data.systolic);
     const diastolic = getDisplayValue(entry.data.diastolic);
     return `Blood Pressure: ${systolic}/${diastolic} mmHg · ${time}. This cannot be undone.`;
+  }
+  if (entry.type === "heart-rate") {
+    const bpm = getDisplayValue(entry.data.bpm);
+    return `Heart Rate: ${bpm || "—"} bpm · ${time}. This cannot be undone.`;
   }
   if (entry.type === "weight") {
     const value = getDisplayValue(entry.data.value);

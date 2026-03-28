@@ -2,9 +2,10 @@ import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/Button/Button";
 import { Input } from "@/components/Input/Input";
-import { useSetting } from "@/db/hooks";
+import { useMeasurementSources, useSetting } from "@/db/hooks";
 import { createEntry } from "@/db/operations";
 import type { WeightUnit } from "@/types/metrics";
+import { normalizeSourceInput } from "@/utils/sources";
 import styles from "@/features/weight/WeightForm.module.css";
 import { WEIGHT_UNIT_LABEL } from "@/features/settings/measurement";
 
@@ -19,8 +20,10 @@ export function WeightForm() {
   const navigate = useNavigate();
   const weightUnitSetting = useSetting<WeightUnit>(WEIGHT_UNIT_KEY);
   const unit = weightUnitSetting?.value ?? "kg";
+  const knownSources = useMeasurementSources();
 
   const [value, setValue] = useState("");
+  const [source, setSource] = useState("");
   const [occurredAt, setOccurredAt] = useState(toDateTimeLocalString(new Date()));
   const [notes, setNotes] = useState("");
   const [errors, setErrors] = useState<WeightFormErrors>({});
@@ -54,6 +57,7 @@ export function WeightForm() {
         data: {
           value: numericValue,
           unit,
+          source: normalizeSourceInput(source),
           notes: notes.trim() || undefined,
         },
       });
@@ -89,6 +93,15 @@ export function WeightForm() {
         error={errors.occurredAt}
       />
       <p className={styles.helperText}>Defaults to now. You can edit if logging later.</p>
+
+      <Input
+        label="Source (optional)"
+        value={source}
+        onChange={setSource}
+        placeholder="Scale or device"
+        suggestions={knownSources}
+        autoComplete="off"
+      />
 
       <div className={styles.notesField}>
         <label className={styles.notesLabel} htmlFor="weight-notes">

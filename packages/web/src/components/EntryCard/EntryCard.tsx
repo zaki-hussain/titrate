@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import {
+  Activity,
   Brain,
   HeartPulse,
   Pill,
@@ -83,21 +84,37 @@ function describeEntry(
     const systolic = asNumber(data.systolic);
     const diastolic = asNumber(data.diastolic);
     const pulse = asNumber(data.pulse);
+    const source = asString(data.source);
     const reading =
       typeof systolic === "number" && typeof diastolic === "number"
         ? `${systolic}/${diastolic} mmHg`
         : "Blood pressure";
+    const details = [
+      typeof pulse === "number" ? `Pulse ${pulse} bpm` : undefined,
+      source ? `Source ${source}` : undefined,
+    ].filter(Boolean);
 
     return {
       Icon: HeartPulse,
       primary: reading,
-      secondary: typeof pulse === "number" ? `Pulse ${pulse} bpm` : "Blood pressure entry",
+      secondary: details.join(" · ") || "Blood pressure entry",
+    };
+  }
+
+  if (entry.type === "heart-rate") {
+    const bpm = asNumber(data.bpm);
+    const source = asString(data.source);
+    return {
+      Icon: Activity,
+      primary: typeof bpm === "number" ? `${bpm} bpm` : "Heart Rate",
+      secondary: source ? `Source ${source}` : "Heart rate entry",
     };
   }
 
   if (entry.type === "weight") {
     const value = asNumber(data.value);
     const unit = asWeightUnit(data.unit);
+    const source = asString(data.source);
     const display =
       value !== undefined && unit
         ? formatWeightForDisplay(value, unit, displayWeightUnit)
@@ -105,7 +122,7 @@ function describeEntry(
     return {
       Icon: Scale,
       primary: display ?? "Weight",
-      secondary: "Weight entry",
+      secondary: source ? `Source ${source}` : "Weight entry",
     };
   }
 
