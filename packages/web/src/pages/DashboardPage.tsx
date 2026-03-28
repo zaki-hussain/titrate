@@ -1,48 +1,18 @@
-import { Link } from "react-router-dom";
-import {
-  Brain,
-  HeartPulse,
-  Pill,
-  Ruler,
-  Scale,
-  StickyNote,
-  UtensilsCrossed,
-  type LucideIcon,
-} from "lucide-react";
-import { EntryCard } from "@/components/EntryCard/EntryCard";
 import { Card } from "@/components/Card/Card";
-import { useCustomDrugs, useEntries, useSetting } from "@/db/hooks";
+import { useCustomDrugs, useEntries } from "@/db/hooks";
 import { DRUG_LIBRARY } from "@/data/drug-library";
 import {
   PkCurveChart,
   type PkDoseMarker,
 } from "@/features/pharmacokinetics/PkCurveChart";
-import {
-  formatHeightForDisplay,
-  formatWeightForDisplay,
-  DEFAULT_HEIGHT_UNIT,
-  DEFAULT_WEIGHT_UNIT,
-  resolveDisplayWeightUnit,
-} from "@/features/settings/measurement";
 import type { Drug, Entry } from "@/types/metrics";
 import styles from "@/pages/DashboardPage.module.css";
-
-const MAX_RECENT_ENTRIES = 10;
 
 export function DashboardPage() {
   const entries = useEntries();
   const customDrugs = useCustomDrugs();
-  const weightUnitSetting = useSetting<"kg" | "lbs">("weightUnit");
-  const heightUnitSetting = useSetting<"cm" | "ft_in">("heightUnit");
   const availableDrugs = [...DRUG_LIBRARY, ...customDrugs];
-  const displayWeightUnit = weightUnitSetting?.value ?? DEFAULT_WEIGHT_UNIT;
-  const displayHeightUnit = heightUnitSetting?.value ?? DEFAULT_HEIGHT_UNIT;
   const todayEntries = entries.filter((entry) => isToday(entry.occurredAt));
-  const recentEntries = todayEntries.slice(0, MAX_RECENT_ENTRIES);
-  const medicationCount = todayEntries.filter((entry) => entry.type === "medication").length;
-  const cognitiveTestCount = todayEntries.filter((entry) => entry.type === "cognitive-test").length;
-  const mealCount = todayEntries.filter((entry) => entry.type === "meal").length;
-  const noteCount = todayEntries.filter((entry) => entry.type === "note").length;
 
   const latestDrugProfile = resolveLatestTodayDrugProfile(todayEntries, availableDrugs);
   const pkDoses = latestDrugProfile ? buildPkDoses(todayEntries, latestDrugProfile) : [];
@@ -55,108 +25,22 @@ export function DashboardPage() {
         <p className={styles.subtitle}>Today · {formatDateLabel(new Date())}</p>
       </header>
 
-      <div className={styles.summaryGrid}>
-        <SummaryLinkCard
-          icon={Pill}
-          label="Medications"
-          value={String(medicationCount)}
-          detail="logged today"
-          to="/log?type=medication"
-        />
-        <SummaryLinkCard
-          icon={HeartPulse}
-          label="Blood Pressure"
-          value={formatLatestBloodPressure(todayEntries)}
-          detail="latest today"
-          to="/log?type=blood-pressure"
-        />
-        <SummaryLinkCard
-          icon={Scale}
-          label="Weight"
-          value={formatLatestWeight(todayEntries, displayWeightUnit)}
-          detail="latest today"
-          to="/log?type=weight"
-        />
-        <SummaryLinkCard
-          icon={Ruler}
-          label="Height"
-          value={formatLatestHeight(todayEntries, displayHeightUnit)}
-          detail="latest"
-          to="/log?type=height"
-        />
-        <SummaryLinkCard
-          icon={UtensilsCrossed}
-          label="Meals"
-          value={String(mealCount)}
-          detail="logged today"
-          to="/log?type=meal"
-        />
-        <SummaryLinkCard
-          icon={StickyNote}
-          label="Notes"
-          value={String(noteCount)}
-          detail="logged today"
-          to="/log?type=note"
-        />
-        <SummaryLinkCard
-          icon={Brain}
-          label="Cognitive Tests"
-          value={String(cognitiveTestCount)}
-          detail="completed today"
-          to="/tests"
-        />
-      </div>
-
       {shouldShowPkChart && latestDrugProfile ? (
         <Card className={styles.pkCard}>
           <PkCurveChart drug={latestDrugProfile} doses={pkDoses} />
         </Card>
-      ) : null}
-
-      <section className={styles.section}>
-        <h3 className={styles.sectionTitle}>Recent entries</h3>
-        {recentEntries.length === 0 ? (
-          <Card>
-            <p className={styles.emptyText}>No entries logged today yet.</p>
-          </Card>
-        ) : (
-          <div className={styles.list}>
-            {recentEntries.map((entry) => (
-              <EntryCard key={entry.id} entry={entry} />
-            ))}
+      ) : (
+        <Card className={styles.pkCard}>
+          <div className={styles.cardHeader}>
+            <h3 className={styles.sectionTitle}>Predicted concentration</h3>
+            <p className={styles.sectionSubtitle}>Log today&apos;s doses to view the curve</p>
           </div>
-        )}
-      </section>
+          <p className={styles.emptyText}>
+            Add a medication entry for today to see the predicted concentration curve.
+          </p>
+        </Card>
+      )}
     </section>
-  );
-}
-
-interface SummaryStatCardProps {
-  icon: LucideIcon;
-  label: string;
-  value: string;
-  detail: string;
-  to: string;
-}
-
-function SummaryLinkCard({
-  icon: Icon,
-  label,
-  value,
-  detail,
-  to,
-}: SummaryStatCardProps) {
-  return (
-    <Link to={to} className={styles.summaryLink}>
-      <Card className={styles.statCard}>
-        <div className={styles.statHeader}>
-          <Icon className={styles.statIcon} aria-hidden="true" />
-          <p className={styles.statLabel}>{label}</p>
-        </div>
-        {value ? <p className={styles.statValue}>{value}</p> : null}
-        {detail ? <p className={styles.statDetail}>{detail}</p> : null}
-      </Card>
-    </Link>
   );
 }
 
@@ -177,72 +61,6 @@ function formatDateLabel(date: Date): string {
     day: "numeric",
     year: "numeric",
   });
-}
-
-function formatLatestBloodPressure(entries: Entry[]): string {
-  const latest = entries.find((entry) => entry.type === "blood-pressure");
-  if (!latest) {
-    return "—";
-  }
-
-  const systolic = getNumericField(latest, "systolic");
-  const diastolic = getNumericField(latest, "diastolic");
-  if (systolic === undefined || diastolic === undefined) {
-    return "—";
-  }
-
-  return `${Math.round(systolic)}/${Math.round(diastolic)}`;
-}
-
-function formatLatestWeight(entries: Entry[], displayWeightUnit: "kg" | "lbs"): string {
-  const latest = entries.find((entry) => entry.type === "weight");
-  if (!latest) {
-    return "—";
-  }
-
-  const value = getNumericField(latest, "value");
-  const unit = resolveDisplayWeightUnit(getStringField(latest, "unit"));
-  if (value === undefined) {
-    return "—";
-  }
-
-  return formatWeightForDisplay(value, unit, displayWeightUnit);
-}
-
-function formatLatestHeight(
-  entries: Entry[],
-  displayHeightUnit: "cm" | "ft_in",
-): string {
-  const latest = entries.find((entry) => entry.type === "height");
-  if (!latest) {
-    return "—";
-  }
-
-  const valueInInches = getNumericField(latest, "value");
-  if (valueInInches === undefined) {
-    return "—";
-  }
-
-  return formatHeightForDisplay(valueInInches, displayHeightUnit);
-}
-
-function getNumericField(entry: Entry, field: string): number | undefined {
-  const value = (entry.data as Record<string, unknown>)[field];
-  if (typeof value === "number" && Number.isFinite(value)) {
-    return value;
-  }
-  if (typeof value === "string") {
-    const parsed = Number.parseFloat(value);
-    if (Number.isFinite(parsed)) {
-      return parsed;
-    }
-  }
-  return undefined;
-}
-
-function getStringField(entry: Entry, field: string): string | undefined {
-  const value = (entry.data as Record<string, unknown>)[field];
-  return typeof value === "string" ? value : undefined;
 }
 
 function buildPkDoses(entries: Entry[], drug: Drug): PkDoseMarker[] {

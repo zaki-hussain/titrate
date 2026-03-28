@@ -23,69 +23,17 @@
   line-height: var(--line-height-normal);
 }
 
-.summaryGrid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3);
-}
-
-.summaryLink {
-  display: block;
-  text-decoration: none;
-}
-
-.summaryLink:focus-visible {
-  outline: var(--focus-ring-width) solid var(--color-accent);
-  outline-offset: var(--focus-ring-offset);
-  border-radius: var(--radius-md);
-}
-
-.statCard {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  min-height: calc(var(--size-touch-target) * 2);
-}
-
-.statHeader {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.statIcon {
-  color: var(--color-accent);
-}
-
-.statLabel {
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-sm);
-  line-height: var(--line-height-normal);
-}
-
-.statValue {
-  color: var(--color-text-primary);
-  font-size: var(--font-size-lg);
-  line-height: var(--line-height-tight);
-  font-weight: var(--font-weight-medium);
-}
-
-.statDetail {
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-sm);
-  line-height: var(--line-height-normal);
-}
-
 .pkCard {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
+  width: 100%;
 }
 
-.section {
+.cardHeader {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-1);
 }
 
 .sectionTitle {
@@ -95,10 +43,10 @@
   font-weight: var(--font-weight-medium);
 }
 
-.list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
+.sectionSubtitle {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
 }
 
 .emptyText {
