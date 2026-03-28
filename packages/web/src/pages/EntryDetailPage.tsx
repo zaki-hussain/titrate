@@ -5,15 +5,20 @@ import { Button } from "@/components/Button/Button";
 import { ConfirmModal } from "@/components/ConfirmModal/ConfirmModal";
 import { Input } from "@/components/Input/Input";
 import { Select } from "@/components/Select/Select";
-import { useEntry } from "@/db/hooks";
+import { useEntry, useGlobalUnits } from "@/db/hooks";
 import { deleteEntry, updateEntry } from "@/db/operations";
+import {
+  convertWeightValue,
+  formatHeightFromInches,
+  formatWeightForUnit,
+  parseHeightInputToInches,
+  type HeightDisplayUnit,
+} from "@/features/settings/measurement";
 import type {
   BloodPressureArm,
   BloodPressurePosition,
   HeightSource,
-  HeightUnit,
   MedicationDoseUnit,
-  WeightUnit,
 } from "@/types/metrics";
 import styles from "@/pages/EntryDetailPage.module.css";
 
@@ -28,16 +33,6 @@ const BP_POSITION_OPTIONS = [
   { value: "sitting", label: "Sitting" },
   { value: "standing", label: "Standing" },
   { value: "lying", label: "Lying" },
-];
-
-const WEIGHT_UNIT_OPTIONS = [
-  { value: "kg", label: "kg" },
-  { value: "lbs", label: "lbs" },
-];
-
-const HEIGHT_UNIT_OPTIONS = [
-  { value: "cm", label: "cm" },
-  { value: "ft_in", label: "ft+in" },
 ];
 
 const HEIGHT_SOURCE_OPTIONS = [
@@ -67,14 +62,15 @@ interface BloodPressureEditState {
 
 interface WeightEditState {
   value: string;
-  unit: WeightUnit;
   occurredAt: string;
   notes: string;
 }
 
 interface HeightEditState {
-  value: string;
-  unit: HeightUnit;
+  feet: string;
+  inches: string;
+  cm: string;
+  displayUnit: HeightDisplayUnit;
   source: HeightSource;
   occurredAt: string;
   notes: string;
@@ -97,6 +93,7 @@ export function EntryDetailPage() {
   const navigate = useNavigate();
   const { id = "" } = useParams();
   const entry = useEntry(id);
+  const globalUnits = useGlobalUnits();
 
   const [isEditing, setIsEditing] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
@@ -153,22 +150,34 @@ export function EntryDetailPage() {
       });
     } else if (entry.type === "weight") {
       const record = entry.data as Record<string, unknown>;
+      const value = asNumber(record.value);
+      const unit = asWeightUnit(record.unit);
       setEditState({
         kind: "weight",
         value: {
-          value: typeof record.value === "number" ? String(record.value) : "",
-          unit: isWeightUnit(record.unit) ? record.unit : "kg",
+          value:
+            value !== undefined && unit
+              ? formatWeightForUnit(value, unit, globalUnits.weightUnit)
+              : "",
           occurredAt: toDateTimeLocalString(new Date(entry.occurredAt)),
           notes: typeof record.notes === "string" ? record.notes : "",
         },
       });
     } else if (entry.type === "height") {
       const record = entry.data as Record<string, unknown>;
+      const storedInches = asNumber(record.value);
+      const displayUnit = globalUnits.heightUnit;
+      const feet = storedInches !== undefined ? String(Math.floor(storedInches / 12)) : "";
+      const inches = storedInches !== undefined ? String(storedInches % 12) : "";
+      const cm =
+        storedInches !== undefined ? trimZeros((storedInches * 2.54).toFixed(2)) : "";
       setEditState({
         kind: "height",
         value: {
-          value: typeof record.value === "number" ? String(record.value) : "",
-          unit: isHeightUnit(record.unit) ? record.unit : "cm",
+          feet,
+          inches,
+          cm,
+          displayUnit,
           source: isHeightSource(record.source) ? record.source : "manual",
           occurredAt: toDateTimeLocalString(new Date(entry.occurredAt)),
           notes: typeof record.notes === "string" ? record.notes : "",
@@ -251,7 +260,15 @@ export function EntryDetailPage() {
           },
         });
       } else if (editState.kind === "weight") {
-        const value = Number.parseFloat(editState.value.value);
+        const displayedValue = Number.parseFloat(editState.value.value);
+        if (!Number.isFinite(displayedValue) || displayedValue <= 0) {
+          return;
+        }
+        const value = convertWeightValue(
+          displayedValue,
+          globalUnits.weightUnit,
+          "kg",
+        );
         if (!Number.isFinite(value) || value <= 0) {
           return;
         }
@@ -260,13 +277,18 @@ export function EntryDetailPage() {
           occurredAt: occurredAtTimestamp,
           data: {
             value,
-            unit: editState.value.unit,
+            unit: "kg",
             notes: editState.value.notes.trim() || undefined,
           },
         });
       } else if (editState.kind === "height") {
-        const value = Number.parseFloat(editState.value.value);
-        if (!Number.isFinite(value) || value <= 0) {
+        const value = parseHeightInputToInches({
+          unit: editState.value.displayUnit,
+          feet: editState.value.feet,
+          inches: editState.value.inches,
+          cm: editState.value.cm,
+        });
+        if (value === undefined) {
           return;
         }
 
@@ -274,7 +296,6 @@ export function EntryDetailPage() {
           occurredAt: occurredAtTimestamp,
           data: {
             value,
-            unit: editState.value.unit,
             source: editState.value.source,
             notes: editState.value.notes.trim() || undefined,
           },
@@ -326,7 +347,7 @@ export function EntryDetailPage() {
 
       {!isEditing ? (
         <div className={styles.readOnly}>
-          {renderReadOnlyFields(entry)}
+          {renderReadOnlyFields(entry, globalUnits)}
           <div className={styles.timestampRows}>
             <div className={styles.row}>
               <span className={styles.rowLabel}>Time</span>
@@ -406,7 +427,7 @@ export function EntryDetailPage() {
 function renderReadOnlyFields(entry: {
   type: string;
   data: Record<string, unknown>;
-}) {
+}, globalUnits: { weightUnit: "kg" | "lbs"; heightUnit: HeightDisplayUnit }) {
   if (entry.type === "medication") {
     const record = entry.data;
     const rows = [
@@ -456,8 +477,16 @@ function renderReadOnlyFields(entry: {
 
   if (entry.type === "weight") {
     const record = entry.data;
+    const storedValue = asNumber(record.value);
+    const storedUnit = asWeightUnit(record.unit);
+    const displayWeight =
+      storedValue !== undefined && storedUnit
+        ? `${formatWeightForUnit(storedValue, storedUnit, globalUnits.weightUnit)} ${
+            globalUnits.weightUnit
+          }`
+        : "—";
     const rows = [
-      ["Weight", `${getDisplayValue(record.value)} ${getString(record.unit) || ""}`.trim()],
+      ["Weight", displayWeight],
       ["Notes", getString(record.notes) || "—"],
     ];
     return (
@@ -475,8 +504,12 @@ function renderReadOnlyFields(entry: {
 
   if (entry.type === "height") {
     const record = entry.data;
+    const inches = asNumber(record.value);
     const rows = [
-      ["Height", `${getDisplayValue(record.value)} ${getString(record.unit) || ""}`.trim()],
+      [
+        "Height",
+        inches !== undefined ? formatHeightFromInches(inches, globalUnits.heightUnit) : "—",
+      ],
       ["Source", getString(record.source) || "—"],
       ["Notes", getString(record.notes) || "—"],
     ];
@@ -678,16 +711,6 @@ function WeightEditFields({ value, onChange }: WeightEditFieldsProps) {
         min={0}
         step={0.01}
       />
-      <Select
-        label="Unit"
-        value={value.unit}
-        onChange={(next) => {
-          if (isWeightUnit(next)) {
-            onChange({ ...value, unit: next });
-          }
-        }}
-        options={WEIGHT_UNIT_OPTIONS}
-      />
       <Input
         label="Time"
         type="datetime-local"
@@ -716,26 +739,41 @@ interface HeightEditFieldsProps {
 }
 
 function HeightEditFields({ value, onChange }: HeightEditFieldsProps) {
+  const isFeetInches = value.displayUnit === "ft_in";
+
   return (
     <div className={styles.formFields}>
-      <Input
-        label="Height"
-        type="number"
-        value={value.value}
-        onChange={(next) => onChange({ ...value, value: next })}
-        min={0}
-        step={0.01}
-      />
-      <Select
-        label="Unit"
-        value={value.unit}
-        onChange={(next) => {
-          if (isHeightUnit(next)) {
-            onChange({ ...value, unit: next });
-          }
-        }}
-        options={HEIGHT_UNIT_OPTIONS}
-      />
+      {isFeetInches ? (
+        <div className={styles.rowColumns}>
+          <Input
+            label="Feet"
+            type="number"
+            value={value.feet}
+            onChange={(next) => onChange({ ...value, feet: next })}
+            min={0}
+            step={1}
+            inputMode="numeric"
+          />
+          <Input
+            label="Inches"
+            type="number"
+            value={value.inches}
+            onChange={(next) => onChange({ ...value, inches: next })}
+            min={0}
+            step={1}
+            inputMode="numeric"
+          />
+        </div>
+      ) : (
+        <Input
+          label="Height (cm)"
+          type="number"
+          value={value.cm}
+          onChange={(next) => onChange({ ...value, cm: next })}
+          min={0}
+          step={0.01}
+        />
+      )}
       <Select
         label="Source"
         value={value.source}
@@ -833,6 +871,21 @@ function getDisplayValue(value: unknown): string {
   return "";
 }
 
+function asNumber(value: unknown): number | undefined {
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return value;
+  }
+  if (typeof value === "string") {
+    const parsed = Number.parseFloat(value);
+    return Number.isFinite(parsed) ? parsed : undefined;
+  }
+  return undefined;
+}
+
+function asWeightUnit(value: unknown): "kg" | "lbs" | undefined {
+  return value === "kg" || value === "lbs" ? value : undefined;
+}
+
 function getMedicationDrugName(record: Record<string, unknown>): string {
   if (typeof record.drugName === "string") {
     return record.drugName;
@@ -843,7 +896,11 @@ function getMedicationDrugName(record: Record<string, unknown>): string {
   return "";
 }
 
-function buildDeleteSummary(entry: { type: string; data: Record<string, unknown>; occurredAt: number }) {
+function buildDeleteSummary(entry: {
+  type: string;
+  data: Record<string, unknown>;
+  occurredAt: number;
+}) {
   const time = formatDateTime(entry.occurredAt);
   if (entry.type === "medication") {
     const brand = getString(entry.data.brand) || "Medication";
@@ -862,9 +919,10 @@ function buildDeleteSummary(entry: { type: string; data: Record<string, unknown>
     return `Weight: ${value}${unit ? ` ${unit}` : ""} · ${time}. This cannot be undone.`;
   }
   if (entry.type === "height") {
-    const value = getDisplayValue(entry.data.value);
-    const unit = getString(entry.data.unit);
-    return `Height: ${value}${unit ? ` ${unit}` : ""} · ${time}. This cannot be undone.`;
+    const value = asNumber(entry.data.value);
+    return `Height: ${
+      value !== undefined ? `${formatHeightFromInches(value, "ft_in")} / ${formatHeightFromInches(value, "cm")}` : "—"
+    } · ${time}. This cannot be undone.`;
   }
   if (entry.type === "note") {
     const text = getString(entry.data.text);
@@ -889,14 +947,6 @@ function isBloodPressurePosition(value: unknown): value is BloodPressurePosition
   return value === "sitting" || value === "standing" || value === "lying";
 }
 
-function isWeightUnit(value: unknown): value is WeightUnit {
-  return value === "kg" || value === "lbs";
-}
-
-function isHeightUnit(value: unknown): value is HeightUnit {
-  return value === "cm" || value === "ft_in";
-}
-
 function isHeightSource(value: unknown): value is HeightSource {
   return value === "manual" || value === "api" || value === "device";
 }
@@ -917,4 +967,8 @@ function joinTags(rawTags: unknown): string {
     .map((tag) => tag.trim())
     .filter((tag) => tag.length > 0);
   return tags.join(", ");
+}
+
+function trimZeros(value: string): string {
+  return value.replace(/\.?0+$/, "");
 }

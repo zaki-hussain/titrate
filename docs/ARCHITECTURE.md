@@ -109,6 +109,8 @@ Each decision documents the choice made, alternatives considered, and the ration
 
 **Why CSS Modules + Custom Properties**: Zero-runtime styling — the browser does all the work. CSS Custom Properties give us live theme switching (dark/light, accent colour) by changing values on `:root` without re-rendering React components. CSS Modules prevent class name collisions as the component count grows. This approach produces the smallest runtime footprint and integrates cleanly with any future design system.
 
+Theme selection is persisted in settings as `theme: "system" | "light" | "dark"`. At runtime, `"system"` resolves with `prefers-color-scheme: dark`; if the browser cannot report a preference, the app falls back to dark mode.
+
 **Theme variables** (defined once in a `theme.css` file, overridable at runtime):
 
 ```css
@@ -464,12 +466,14 @@ interface MedicationData {
 
 ```typescript
 interface HeightData {
-  value: number;
-  unit: "cm" | "ft_in";
+  value: number;                // stored as total inches in DB
+  unit: "in";                   // immutable persisted unit
   source: "manual" | "api" | "device";
   notes?: string;
 }
 ```
+
+Height input can be captured as either `cm` or `ft+in` in the UI, but the persisted representation is always total inches. Display conversion is applied at read time based on global settings.
 
 #### CognitiveTestData
 
@@ -539,7 +543,15 @@ Profile data is stored in the settings table. Fields that may be updated over ti
 interface ProfileSettings {
   dateOfBirth?: string;          // ISO 8601 date, e.g. "1990-05-15"
   sex?: "male" | "female" | "other";
-  heightUnit?: "cm" | "ft_in";
+}
+```
+
+Global unit preferences are settings-level concerns (not profile fields):
+
+```typescript
+interface UnitSettings {
+  weightUnit?: "kg" | "lbs";     // default input + display unit for weight
+  heightUnit?: "cm" | "ft_in";   // default input + display unit for height
 }
 ```
 
@@ -581,7 +593,7 @@ db.version(2).stores({
 - **`medCatalogTypes`**, **`medCatalogBrands`**, **`medCatalogDosages`**: Legacy medication catalog hierarchy tables retained for compatibility/export.
 - **`customDrugs`**: User-added drug entries with PK parameters. Library drugs are in code.
 - **`mealTemplates`**: Saved food items with pre-filled nutritional data.
-- **`settings`**: Key-value store for user preferences (unit system, accent colour, profile data, last sync timestamp, last-used medication, etc.).
+- **`settings`**: Key-value store for user preferences (theme mode, display/input unit preferences, accent colour, profile data, last sync timestamp, last-used medication, etc.).
 
 ---
 

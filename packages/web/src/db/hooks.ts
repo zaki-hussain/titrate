@@ -4,10 +4,12 @@ import { db } from "@/db/database";
 import type {
   Drug,
   Entry,
+  HeightUnit,
   MealTemplate,
   MedicationCatalogBrand,
   MedicationCatalogDosage,
   MedicationCatalogType,
+  WeightUnit,
 } from "@/types/metrics";
 import type { ProfileSettings, SettingRecord } from "@/types/settings";
 
@@ -118,5 +120,23 @@ export function useProfile(): ProfileSettings {
     },
     [],
     {},
+  );
+}
+
+export function useGlobalUnits(): { weightUnit: WeightUnit; heightUnit: HeightUnit } {
+  return useLiveQuery(
+    async () => {
+      const [weightUnit, heightUnit] = await Promise.all([
+        db.settings.get("weightUnit"),
+        db.settings.get("heightUnit"),
+      ]);
+
+      return {
+        weightUnit: weightUnit?.value === "kg" || weightUnit?.value === "lbs" ? weightUnit.value : "kg",
+        heightUnit: heightUnit?.value === "cm" || heightUnit?.value === "ft_in" ? heightUnit.value : "cm",
+      };
+    },
+    [],
+    { weightUnit: "kg", heightUnit: "cm" },
   );
 }

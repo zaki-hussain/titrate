@@ -4,8 +4,10 @@ export interface AccentOption {
 }
 
 import { getSetting } from "@/db/operations";
+import type { ThemeMode } from "@/types/settings";
 
 const ACCENT_SETTING_KEY = "accentColor";
+const THEME_SETTING_KEY = "theme";
 
 export const ACCENT_PALETTE: AccentOption[] = [
   { name: "Steel Blue", value: "#6c8cbf" },
@@ -34,6 +36,29 @@ export function applyAccentColor(hexColor: string): void {
   rootStyle.setProperty("--color-accent-hover", rgbToHex(hover));
   rootStyle.setProperty("--color-accent-muted", toAlphaColor(rgb, 0.15));
   rootStyle.setProperty("--color-border-focus", rgbToHex(rgb));
+}
+
+type ResolvedTheme = "light" | "dark";
+
+export function resolveThemeMode(mode: ThemeMode): ResolvedTheme {
+  if (mode === "light" || mode === "dark") {
+    return mode;
+  }
+
+  if (
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-color-scheme: light)").matches
+  ) {
+    return "light";
+  }
+
+  // Dark remains the safe fallback when system preference cannot be detected.
+  return "dark";
+}
+
+export function applyThemeMode(mode: ThemeMode): void {
+  document.documentElement.setAttribute("data-theme", resolveThemeMode(mode));
 }
 
 function hexToRgb(hexColor: string): RgbColor | null {
@@ -75,4 +100,9 @@ export async function initializeStoredAccent(): Promise<void> {
   if (storedAccent) {
     applyAccentColor(storedAccent);
   }
+}
+
+export async function initializeStoredTheme(): Promise<void> {
+  const storedTheme = await getSetting<ThemeMode>(THEME_SETTING_KEY);
+  applyThemeMode(storedTheme ?? "system");
 }

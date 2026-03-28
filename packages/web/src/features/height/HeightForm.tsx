@@ -3,9 +3,14 @@ import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/Button/Button";
 import { Input } from "@/components/Input/Input";
 import { Select } from "@/components/Select/Select";
-import { useProfile } from "@/db/hooks";
+import { useSetting } from "@/db/hooks";
 import { createEntry } from "@/db/operations";
 import type { HeightSource, HeightUnit } from "@/types/metrics";
+import {
+  convertUnitToInches,
+  feetInchesToTotalInches,
+  HEIGHT_UNIT_KEY,
+} from "@/features/settings/measurement";
 import styles from "@/features/height/HeightForm.module.css";
 
 const SOURCE_OPTIONS: Array<{ value: HeightSource; label: string }> = [
@@ -16,15 +21,19 @@ const SOURCE_OPTIONS: Array<{ value: HeightSource; label: string }> = [
 
 interface HeightFormErrors {
   value?: string;
+  feet?: string;
+  inches?: string;
   occurredAt?: string;
 }
 
 export function HeightForm() {
   const navigate = useNavigate();
-  const profile = useProfile();
-  const heightUnit: HeightUnit = profile.heightUnit ?? "cm";
+  const globalHeightUnitSetting = useSetting<HeightUnit>(HEIGHT_UNIT_KEY);
+  const heightUnit: HeightUnit = globalHeightUnitSetting?.value ?? "cm";
 
   const [value, setValue] = useState("");
+  const [feet, setFeet] = useState("");
+  const [inches, setInches] = useState("");
   const [source, setSource] = useState<HeightSource>("manual");
   const [occurredAt, setOccurredAt] = useState(toDateTimeLocalString(new Date()));
   const [notes, setNotes] = useState("");
@@ -35,12 +44,30 @@ export function HeightForm() {
     event.preventDefault();
 
     const nextErrors: HeightFormErrors = {};
-    const numericValue = Number.parseFloat(value);
     const occurredAtTimestamp = new Date(occurredAt).getTime();
+    let storedHeightInches = Number.NaN;
 
-    if (!Number.isFinite(numericValue) || numericValue <= 0) {
-      nextErrors.value = "Enter a valid height value.";
+    if (heightUnit === "ft_in") {
+      const parsedFeet = Number.parseInt(feet, 10);
+      const parsedInches = Number.parseFloat(inches);
+      if (!Number.isFinite(parsedFeet) || parsedFeet < 0) {
+        nextErrors.feet = "Enter feet as 0 or greater.";
+      }
+      if (!Number.isFinite(parsedInches) || parsedInches < 0 || parsedInches >= 12) {
+        nextErrors.inches = "Enter inches between 0 and 11.99.";
+      }
+      if (!nextErrors.feet && !nextErrors.inches) {
+        storedHeightInches = feetInchesToTotalInches(parsedFeet, parsedInches);
+      }
+    } else {
+      const numericValue = Number.parseFloat(value);
+      if (!Number.isFinite(numericValue) || numericValue <= 0) {
+        nextErrors.value = "Enter a valid height value.";
+      } else {
+        storedHeightInches = convertUnitToInches(numericValue, "cm");
+      }
     }
+
     if (!Number.isFinite(occurredAtTimestamp)) {
       nextErrors.occurredAt = "Enter a valid date and time.";
     }
@@ -56,8 +83,8 @@ export function HeightForm() {
         type: "height",
         occurredAt: occurredAtTimestamp,
         data: {
-          value: numericValue,
-          unit: heightUnit,
+          value: Number(storedHeightInches.toFixed(4)),
+          unit: "in",
           source,
           notes: notes.trim() || undefined,
         },
@@ -70,18 +97,53 @@ export function HeightForm() {
 
   return (
     <form className={styles.form} onSubmit={(event) => void handleSave(event)}>
-      <Input
-        label={`Height (${heightUnit === "ft_in" ? "ft+in" : heightUnit})`}
-        type="number"
-        value={value}
-        onChange={(next) => {
-          setValue(next);
-          setErrors((current) => ({ ...current, value: undefined }));
-        }}
-        min={0}
-        step={0.01}
-        error={errors.value}
-      />
+      {heightUnit === "ft_in" ? (
+        <div className={styles.dualRow}>
+          <Input
+            label="Feet"
+            type="number"
+            value={feet}
+            onChange={(next) => {
+              setFeet(next);
+              setErrors((current) => ({ ...current, feet: undefined }));
+            }}
+            min={0}
+            step={1}
+            inputMode="numeric"
+            error={errors.feet}
+          />
+          <Input
+            label="Inches"
+            type="number"
+            value={inches}
+            onChange={(next) => {
+              setInches(next);
+              setErrors((current) => ({ ...current, inches: undefined }));
+            }}
+            min={0}
+            max={11.99}
+            step={0.01}
+            inputMode="decimal"
+            error={errors.inches}
+          />
+        </div>
+      ) : (
+        <Input
+          label="Height (cm)"
+          type="number"
+          value={value}
+          onChange={(next) => {
+            setValue(next);
+            setErrors((current) => ({ ...current, value: undefined }));
+          }}
+          min={0}
+          step={0.01}
+          error={errors.value}
+        />
+      )}
+      <p className={styles.helperText}>
+        Stored as total inches. Display converts to your global setting.
+      </p>
 
       <Select
         label="Source"

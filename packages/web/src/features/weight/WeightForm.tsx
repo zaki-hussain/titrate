@@ -6,6 +6,7 @@ import { useSetting } from "@/db/hooks";
 import { createEntry } from "@/db/operations";
 import type { WeightUnit } from "@/types/metrics";
 import styles from "@/features/weight/WeightForm.module.css";
+import { WEIGHT_UNIT_LABEL } from "@/features/settings/measurement";
 
 const WEIGHT_UNIT_KEY = "weightUnit";
 
@@ -65,7 +66,7 @@ export function WeightForm() {
   return (
     <form className={styles.form} onSubmit={(event) => void handleSave(event)}>
       <Input
-        label={`Weight (${unit})`}
+        label={`Weight (${WEIGHT_UNIT_LABEL[unit]})`}
         type="number"
         value={value}
         onChange={(next) => {

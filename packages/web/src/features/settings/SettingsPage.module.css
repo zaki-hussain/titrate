@@ -25,9 +25,8 @@
 
 .fieldRow {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
+  flex-direction: column;
+  align-items: stretch;
   gap: var(--space-3);
 }
 
@@ -35,6 +34,10 @@
   color: var(--color-text-secondary);
   font-size: var(--font-size-sm);
   line-height: var(--line-height-normal);
+}
+
+.compactSelectWrap {
+  max-width: 220px;
 }
 
 .accentOptions {
@@ -75,20 +78,46 @@
   gap: var(--space-2);
 }
 
+.dataManagementList {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
 .settingsLink {
-  color: var(--color-accent);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: var(--size-touch-target);
+  padding: 0 var(--space-4);
+  color: var(--color-text-primary);
   font-size: var(--font-size-base);
+  line-height: var(--line-height-normal);
   text-decoration: none;
-  transition: color var(--transition-fast);
+  background-color: var(--color-bg-secondary);
+  border-bottom: 1px solid var(--color-border);
+  transition: background-color var(--transition-fast);
+  width: 100%;
+}
+
+.settingsLink:last-child {
+  border-bottom: none;
 }
 
 .settingsLink:hover {
-  color: var(--color-accent-hover);
+  background-color: var(--color-bg-elevated);
 }
 
 .settingsLink:focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: var(--space-1);
+}
+
+.settingsChevron {
+  color: var(--color-text-muted);
 }
 
 .aboutGrid {

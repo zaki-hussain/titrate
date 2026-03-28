@@ -50,62 +50,41 @@
   gap: var(--space-4);
 }
 
-.fieldLabel {
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-sm);
-  line-height: var(--line-height-normal);
-}
-
-.unitControls {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-.unitButton {
-  min-height: var(--size-touch-target);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background-color: var(--color-bg-secondary);
-  color: var(--color-text-primary);
-  padding: 0 var(--space-4);
-  font-size: var(--font-size-base);
-  line-height: var(--line-height-normal);
-  transition:
-    border-color var(--transition-fast),
-    background-color var(--transition-fast);
-  cursor: pointer;
-}
-
-.unitButton:hover {
-  border-color: var(--color-accent);
-}
-
-.unitButton:focus-visible {
-  outline: var(--focus-ring-width) solid var(--color-accent);
-  outline-offset: var(--focus-ring-offset);
-}
-
-.unitButtonActive {
-  border-color: var(--color-accent);
-  background-color: var(--color-accent-muted);
-}
-
 .measurementList {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: var(--space-3);
 }
 
 .measurementRow {
   display: flex;
   justify-content: space-between;
-  align-items: flex-start;
+  align-items: center;
   gap: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-bg-secondary);
+  padding: var(--space-3);
+  text-decoration: none;
+  transition:
+    border-color var(--transition-fast),
+    background-color var(--transition-fast);
+}
+
+.measurementRow:hover {
+  border-color: var(--color-accent);
+  background-color: var(--color-accent-muted);
+}
+
+.measurementRow:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-accent);
+  outline-offset: var(--focus-ring-offset);
 }
 
 .measurementLabel {
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-sm);
+  color: var(--color-text-primary);
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-medium);
   line-height: var(--line-height-normal);
 }
 
@@ -119,6 +98,7 @@
 .measurementValue {
   color: var(--color-text-primary);
   font-size: var(--font-size-base);
+  font-weight: var(--font-weight-medium);
   line-height: var(--line-height-normal);
   text-align: right;
 }
@@ -128,20 +108,4 @@
   font-size: var(--font-size-xs);
   line-height: var(--line-height-normal);
   text-align: right;
-}
-
-.logHeightLink {
-  color: var(--color-accent);
-  font-size: var(--font-size-base);
-  line-height: var(--line-height-normal);
-  text-decoration: none;
-}
-
-.logHeightLink:hover {
-  color: var(--color-accent-hover);
-}
-
-.logHeightLink:focus-visible {
-  outline: var(--focus-ring-width) solid var(--color-accent);
-  outline-offset: var(--focus-ring-offset);
 }

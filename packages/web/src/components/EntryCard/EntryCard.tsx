@@ -9,6 +9,13 @@ import {
   UtensilsCrossed,
 } from "lucide-react";
 import type { Entry } from "@/types/metrics";
+import {
+  formatHeightForDisplay,
+  formatWeightForDisplay,
+  type HeightDisplayUnit,
+} from "@/features/settings/measurement";
+import { useSetting } from "@/db/hooks";
+import type { WeightUnit } from "@/types/metrics";
 import styles from "@/components/EntryCard/EntryCard.module.css";
 
 interface EntryCardProps {
@@ -16,7 +23,11 @@ interface EntryCardProps {
 }
 
 export function EntryCard({ entry }: EntryCardProps) {
-  const content = describeEntry(entry);
+  const displayWeightUnitSetting = useSetting<WeightUnit>("weightUnit");
+  const displayHeightUnitSetting = useSetting<HeightDisplayUnit>("heightUnit");
+  const displayWeightUnit = displayWeightUnitSetting?.value ?? "kg";
+  const displayHeightUnit = displayHeightUnitSetting?.value ?? "cm";
+  const content = describeEntry(entry, displayWeightUnit, displayHeightUnit);
 
   return (
     <Link to={`/entry/${entry.id}`} className={styles.cardLink}>
@@ -43,7 +54,11 @@ export function EntryCard({ entry }: EntryCardProps) {
   );
 }
 
-function describeEntry(entry: Entry): {
+function describeEntry(
+  entry: Entry,
+  displayWeightUnit: WeightUnit,
+  displayHeightUnit: HeightDisplayUnit,
+): {
   Icon: typeof Pill;
   primary: string;
   secondary: string;
@@ -82,21 +97,28 @@ function describeEntry(entry: Entry): {
 
   if (entry.type === "weight") {
     const value = asNumber(data.value);
-    const unit = asString(data.unit);
+    const unit = asWeightUnit(data.unit);
+    const display =
+      value !== undefined && unit
+        ? formatWeightForDisplay(value, unit, displayWeightUnit)
+        : undefined;
     return {
       Icon: Scale,
-      primary: typeof value === "number" && unit ? `${value} ${unit}` : "Weight",
+      primary: display ?? "Weight",
       secondary: "Weight entry",
     };
   }
 
   if (entry.type === "height") {
-    const value = asNumber(data.value);
-    const unit = asString(data.unit);
+    const inches = asNumber(data.value);
+    const display =
+      inches !== undefined
+        ? formatHeightForDisplay(inches, displayHeightUnit)
+        : undefined;
     const source = asString(data.source);
     return {
       Icon: Ruler,
-      primary: typeof value === "number" && unit ? `${value} ${unit}` : "Height",
+      primary: display ?? "Height",
       secondary: source ? `Source: ${source}` : "Height entry",
     };
   }
@@ -212,6 +234,10 @@ function asNumber(value: unknown): number | undefined {
     return Number.isFinite(parsed) ? parsed : undefined;
   }
   return undefined;
+}
+
+function asWeightUnit(value: unknown): WeightUnit | undefined {
+  return value === "kg" || value === "lbs" ? value : undefined;
 }
 
 function asStringArray(value: unknown): string[] | undefined {

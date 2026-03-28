@@ -2,27 +2,55 @@ import { type CSSProperties, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Card } from "@/components/Card/Card";
 import { Button } from "@/components/Button/Button";
+import { Select } from "@/components/Select/Select";
 import { db } from "@/db/database";
 import { useEntries, useSetting } from "@/db/hooks";
 import { setSetting } from "@/db/operations";
-import type { WeightUnit } from "@/types/metrics";
+import type { HeightUnit, WeightUnit } from "@/types/metrics";
+import type { ThemeMode } from "@/types/settings";
 import styles from "@/features/settings/SettingsPage.module.css";
-import { ACCENT_PALETTE, applyAccentColor } from "@/features/settings/theme";
+import {
+  ACCENT_PALETTE,
+  applyAccentColor,
+  applyThemeMode,
+} from "@/features/settings/theme";
 
 const DEFAULT_ACCENT = "#6c8cbf";
 const ACCENT_KEY = "accentColor";
 const WEIGHT_UNIT_KEY = "weightUnit";
+const HEIGHT_UNIT_KEY = "heightUnit";
+const THEME_KEY = "theme";
 const ENTRY_BYTES_ESTIMATE = 200;
+
+const THEME_OPTIONS: Array<{ value: ThemeMode; label: string }> = [
+  { value: "system", label: "System" },
+  { value: "light", label: "Light" },
+  { value: "dark", label: "Dark" },
+];
+
+const WEIGHT_UNIT_OPTIONS: Array<{ value: WeightUnit; label: string }> = [
+  { value: "kg", label: "kg" },
+  { value: "lbs", label: "lbs" },
+];
+
+const HEIGHT_UNIT_OPTIONS: Array<{ value: HeightUnit; label: string }> = [
+  { value: "cm", label: "cm" },
+  { value: "ft_in", label: "ft+in" },
+];
 
 export function SettingsFeaturePage() {
   const accentSetting = useSetting<string>(ACCENT_KEY);
+  const themeSetting = useSetting<ThemeMode>(THEME_KEY);
   const weightUnitSetting = useSetting<WeightUnit>(WEIGHT_UNIT_KEY);
+  const heightUnitSetting = useSetting<HeightUnit>(HEIGHT_UNIT_KEY);
   const entries = useEntries();
 
   const [isExporting, setIsExporting] = useState(false);
 
   const currentAccent = accentSetting?.value ?? DEFAULT_ACCENT;
+  const currentTheme = themeSetting?.value ?? "system";
   const currentWeightUnit = weightUnitSetting?.value ?? "kg";
+  const currentHeightUnit = heightUnitSetting?.value ?? "cm";
   const entryCount = entries.length;
 
   const storageEstimate = useMemo(() => estimateStorage(entryCount), [entryCount]);
@@ -34,6 +62,15 @@ export function SettingsFeaturePage() {
 
   const handleWeightUnitSelect = async (unit: WeightUnit) => {
     await setSetting(WEIGHT_UNIT_KEY, unit);
+  };
+
+  const handleHeightUnitSelect = async (unit: HeightUnit) => {
+    await setSetting(HEIGHT_UNIT_KEY, unit);
+  };
+
+  const handleThemeChange = async (mode: ThemeMode) => {
+    applyThemeMode(mode);
+    await setSetting(THEME_KEY, mode);
   };
 
   const handleExport = async () => {
@@ -63,6 +100,17 @@ export function SettingsFeaturePage() {
       <Card className={styles.card}>
         <h3 className={styles.sectionTitle}>Appearance</h3>
         <div className={styles.fieldRow}>
+          <Select
+            label="Theme"
+            value={currentTheme}
+            onChange={(value) => {
+              const mode = asThemeMode(value);
+              void handleThemeChange(mode);
+            }}
+            options={THEME_OPTIONS}
+          />
+        </div>
+        <div className={styles.fieldRow}>
           <span className={styles.fieldLabel}>Accent colour</span>
           <div className={styles.accentOptions} role="radiogroup" aria-label="Accent colour">
             {ACCENT_PALETTE.map((accent) => (
@@ -87,47 +135,60 @@ export function SettingsFeaturePage() {
       <Card className={styles.card}>
         <h3 className={styles.sectionTitle}>Units</h3>
         <div className={styles.fieldRow}>
-          <span className={styles.fieldLabel}>Weight unit</span>
-          <div className={styles.weightControls} role="radiogroup" aria-label="Weight unit">
-            {(["kg", "lbs"] as const).map((unit) => (
-              <Button
-                key={unit}
-                variant={currentWeightUnit === unit ? "primary" : "secondary"}
-                onClick={() => void handleWeightUnitSelect(unit)}
-              >
-                {unit}
-              </Button>
-            ))}
-          </div>
+          <Select
+            label="Weight unit"
+            value={currentWeightUnit}
+            onChange={(value) => {
+              if (isWeightUnit(value)) {
+                void handleWeightUnitSelect(value);
+              }
+            }}
+            options={WEIGHT_UNIT_OPTIONS}
+          />
+        </div>
+        <div className={styles.fieldRow}>
+          <Select
+            label="Height unit"
+            value={currentHeightUnit}
+            onChange={(value) => {
+              if (isHeightUnit(value)) {
+                void handleHeightUnitSelect(value);
+              }
+            }}
+            options={HEIGHT_UNIT_OPTIONS}
+          />
         </div>
       </Card>
 
       <Card className={styles.card}>
         <h3 className={styles.sectionTitle}>Data</h3>
-        <Button onClick={() => void handleExport()} disabled={isExporting}>
+        <Button variant="ghost" onClick={() => void handleExport()} disabled={isExporting}>
           {isExporting ? "Exporting..." : "Export JSON"}
         </Button>
       </Card>
 
       <Card className={styles.card}>
-        <h3 className={styles.sectionTitle}>Profile</h3>
-        <Link className={styles.settingsLink} to="/settings/profile">
-          Manage profile
-        </Link>
-      </Card>
-
-      <Card className={styles.card}>
-        <h3 className={styles.sectionTitle}>Meals</h3>
-        <Link className={styles.settingsLink} to="/settings/meals">
-          Manage meal templates
-        </Link>
-      </Card>
-
-      <Card className={styles.card}>
-        <h3 className={styles.sectionTitle}>Medications</h3>
-        <Link className={styles.settingsLink} to="/settings/medications">
-          Manage medications
-        </Link>
+        <h3 className={styles.sectionTitle}>Data Management</h3>
+        <div className={styles.dataManagementList}>
+          <Link className={styles.settingsLink} to="/settings/profile">
+            <span>Profile</span>
+            <span className={styles.settingsChevron} aria-hidden="true">
+              ›
+            </span>
+          </Link>
+          <Link className={styles.settingsLink} to="/settings/meals">
+            <span>Meals</span>
+            <span className={styles.settingsChevron} aria-hidden="true">
+              ›
+            </span>
+          </Link>
+          <Link className={styles.settingsLink} to="/settings/medications">
+            <span>Medications</span>
+            <span className={styles.settingsChevron} aria-hidden="true">
+              ›
+            </span>
+          </Link>
+        </div>
       </Card>
 
       <Card className={styles.card}>
@@ -191,4 +252,20 @@ function estimateStorage(entryCount: number): string {
   }
 
   return `${(kiloBytes / 1024).toFixed(1)} MB`;
+}
+
+function asThemeMode(value: string): ThemeMode {
+  if (value === "light" || value === "dark" || value === "system") {
+    return value;
+  }
+
+  return "system";
+}
+
+function isWeightUnit(value: string): value is WeightUnit {
+  return value === "kg" || value === "lbs";
+}
+
+function isHeightUnit(value: string): value is HeightUnit {
+  return value === "cm" || value === "ft_in";
 }

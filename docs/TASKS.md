@@ -892,3 +892,4 @@ Task 16 (Extended Types & DB Migration) — after Task 4
   └─► Task 30 (Cognitive Trends) — after Tasks 26–29, Task 14
        └─► Task 31 (Dashboard Phase 1b) — after Tasks 19, 22, 23, 24, 30, Task 12
 ```
+
