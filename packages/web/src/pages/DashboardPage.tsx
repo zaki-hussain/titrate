@@ -1,5 +1,5 @@
 import { Card } from "@/components/Card/Card";
-import { useCustomDrugs, useEntries, useGlobalUnits } from "@/db/hooks";
+import { useCustomDrugs, useEntries, useGlobalUnits, useSetting } from "@/db/hooks";
 import { DRUG_LIBRARY } from "@/data/drug-library";
 import {
   PkCurveChart,
@@ -13,6 +13,7 @@ import {
   normalizeStoredHeightInches,
 } from "@/features/settings/measurement";
 import type { Drug, Entry, HeightUnit, WeightUnit } from "@/types/metrics";
+import { MEAL_TARGETS_KEY, type MealTargets } from "@/types/settings";
 import styles from "@/pages/DashboardPage.module.css";
 
 export function DashboardPage() {
@@ -21,8 +22,12 @@ export function DashboardPage() {
   const availableDrugs = [...DRUG_LIBRARY, ...customDrugs];
   const displayUnits = useGlobalUnits();
   const todayEntries = entries.filter((entry) => isToday(entry.occurredAt));
+  const mealTargetsSetting = useSetting<MealTargets>(MEAL_TARGETS_KEY);
+  const mealTargets = normalizeMealTargets(mealTargetsSetting?.value);
+  const todayMeals = todayEntries.filter((entry) => entry.type === "meal");
   const heartSnapshot = buildHeartSnapshot(entries);
   const bodySnapshot = buildBodySnapshot(entries);
+  const nutritionTotals = summarizeMeals(todayMeals);
 
   const latestDrugProfile = resolveLatestTodayDrugProfile(todayEntries, availableDrugs);
   const pkDoses = latestDrugProfile ? buildPkDoses(todayEntries, latestDrugProfile) : [];
@@ -147,6 +152,38 @@ export function DashboardPage() {
                   ? "Based on latest weight and height"
                   : undefined
               }
+            />
+          </dl>
+        </Card>
+        <Card className={styles.snapshotCard}>
+          <div className={styles.cardHeader}>
+            <h3 className={styles.sectionTitle}>Nutrition</h3>
+            <p className={styles.sectionSubtitle}>Today vs targets</p>
+          </div>
+          <dl className={styles.snapshotList}>
+            <ProgressStat
+              label="Calories"
+              total={nutritionTotals.calories}
+              unit="kcal"
+              target={mealTargets.calories}
+            />
+            <ProgressStat
+              label="Protein"
+              total={nutritionTotals.protein}
+              unit="g"
+              target={mealTargets.protein}
+            />
+            <ProgressStat
+              label="Carbohydrates"
+              total={nutritionTotals.carbohydrates}
+              unit="g"
+              target={mealTargets.carbohydrates}
+            />
+            <ProgressStat
+              label="Fat"
+              total={nutritionTotals.fat}
+              unit="g"
+              target={mealTargets.fat}
             />
           </dl>
         </Card>
@@ -495,6 +532,54 @@ function computeBmi(weight: WeightSnapshot, height: HeightSnapshot): number | un
   return weightKg / (heightMetres * heightMetres);
 }
 
+interface MealTotals {
+  calories: number;
+  protein: number;
+  carbohydrates: number;
+  fat: number;
+}
+
+function summarizeMeals(entries: Entry[]): MealTotals {
+  return entries
+    .filter((entry) => entry.type === "meal")
+    .reduce<MealTotals>(
+      (totals, entry) => ({
+        calories: totals.calories + (getNumericFieldFromData(entry.data, "calories") ?? 0),
+        protein: totals.protein + (getNumericFieldFromData(entry.data, "protein") ?? 0),
+        carbohydrates:
+          totals.carbohydrates + (getNumericFieldFromData(entry.data, "carbohydrates") ?? 0),
+        fat: totals.fat + (getNumericFieldFromData(entry.data, "fat") ?? 0),
+      }),
+      { calories: 0, protein: 0, carbohydrates: 0, fat: 0 },
+    );
+}
+
+function normalizeMealTargets(raw?: MealTargets): MealTargets {
+  if (!raw) {
+    return {};
+  }
+
+  const normalized: MealTargets = {};
+  if (isNonNegativeNumber(raw.calories)) {
+    normalized.calories = raw.calories;
+  }
+  if (isNonNegativeNumber(raw.protein)) {
+    normalized.protein = raw.protein;
+  }
+  if (isNonNegativeNumber(raw.carbohydrates)) {
+    normalized.carbohydrates = raw.carbohydrates;
+  }
+  if (isNonNegativeNumber(raw.fat)) {
+    normalized.fat = raw.fat;
+  }
+
+  return normalized;
+}
+
+function isNonNegativeNumber(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0;
+}
+
 function formatDateTime(timestamp: number): string {
   return new Intl.DateTimeFormat(undefined, {
     dateStyle: "medium",
@@ -515,6 +600,42 @@ function SnapshotRow({ label, value, meta }: SnapshotRowProps) {
       <dd className={styles.snapshotValueBlock}>
         <span className={styles.snapshotValue}>{value}</span>
         <span className={styles.snapshotMeta}>{meta ?? "—"}</span>
+      </dd>
+    </div>
+  );
+}
+
+interface ProgressStatProps {
+  label: string;
+  total: number;
+  unit: string;
+  target?: number;
+}
+
+function ProgressStat({ label, total, unit, target }: ProgressStatProps) {
+  const safeTotal = Number.isFinite(total) ? total : 0;
+  const hasTarget = typeof target === "number" && Number.isFinite(target) && target > 0;
+  const progress = hasTarget ? Math.min((safeTotal / target) * 100, 100) : 0;
+
+  return (
+    <div className={styles.snapshotRow}>
+      <dt className={styles.snapshotLabel}>{label}</dt>
+      <dd className={styles.progressValueBlock}>
+        <div className={styles.progressHeader}>
+          <span className={styles.snapshotValue}>
+            {`${formatNumber(safeTotal, unit === "kcal" ? 0 : 1)} ${unit}`}
+          </span>
+          <span className={styles.snapshotMeta}>
+            {hasTarget
+              ? `${formatNumber(safeTotal, unit === "kcal" ? 0 : 1)} / ${formatNumber(target, unit === "kcal" ? 0 : 1)} ${unit}`
+              : "No target set"}
+          </span>
+        </div>
+        {hasTarget ? (
+          <div className={styles.progressBar} aria-hidden="true">
+            <div className={styles.progressBarFill} style={{ width: `${progress}%` }} />
+          </div>
+        ) : null}
       </dd>
     </div>
   );
