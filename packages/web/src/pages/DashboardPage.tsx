@@ -12,7 +12,7 @@ import {
   formatWeightForDisplay,
   normalizeStoredHeightInches,
 } from "@/features/settings/measurement";
-import type { Drug, Entry, HeightUnit, WeightUnit } from "@/types/metrics";
+import type { CognitiveTestData, Drug, Entry, HeightUnit, WeightUnit } from "@/types/metrics";
 import { MEAL_TARGETS_KEY, type MealTargets } from "@/types/settings";
 import styles from "@/pages/DashboardPage.module.css";
 
@@ -28,6 +28,7 @@ export function DashboardPage() {
   const heartSnapshot = buildHeartSnapshot(entries);
   const bodySnapshot = buildBodySnapshot(entries);
   const nutritionTotals = summarizeMeals(todayMeals);
+  const cognitiveSnapshot = buildCognitiveSnapshot(entries);
 
   const latestDrugProfile = resolveLatestTodayDrugProfile(todayEntries, availableDrugs);
   const pkDoses = latestDrugProfile ? buildPkDoses(todayEntries, latestDrugProfile) : [];
@@ -184,6 +185,19 @@ export function DashboardPage() {
               total={nutritionTotals.fat}
               unit="g"
               target={mealTargets.fat}
+            />
+          </dl>
+        </Card>
+        <Card className={styles.snapshotCard}>
+          <div className={styles.cardHeader}>
+            <h3 className={styles.sectionTitle}>Cognitive tests</h3>
+            <p className={styles.sectionSubtitle}>Most recent score</p>
+          </div>
+          <dl className={styles.snapshotList}>
+            <SnapshotRow
+              label={cognitiveSnapshot ? cognitiveSnapshot.label : "Latest result"}
+              value={cognitiveSnapshot ? cognitiveSnapshot.summary : "No tests logged yet"}
+              meta={cognitiveSnapshot ? formatDateTime(cognitiveSnapshot.occurredAt) : undefined}
             />
           </dl>
         </Card>
@@ -580,6 +594,98 @@ function isNonNegativeNumber(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value) && value >= 0;
 }
 
+interface CognitiveSnapshot {
+  label: string;
+  summary: string;
+  occurredAt: number;
+}
+
+function buildCognitiveSnapshot(entries: Entry[]): CognitiveSnapshot | undefined {
+  const latest = entries.find((entry) => entry.type === "cognitive-test");
+  if (!latest) {
+    return undefined;
+  }
+
+  const data = asCognitiveTestData(latest.data);
+  if (!data) {
+    return undefined;
+  }
+
+  return {
+    label: formatCognitiveLabel(data),
+    summary: summarizeCognitiveResult(data),
+    occurredAt: latest.occurredAt,
+  };
+}
+
+function asCognitiveTestData(value: unknown): CognitiveTestData | undefined {
+  if (!value || typeof value !== "object") {
+    return undefined;
+  }
+
+  const data = value as Record<string, unknown>;
+  const testType = data.testType;
+  if (
+    testType === "reaction_time" ||
+    testType === "n_back" ||
+    testType === "trail_making" ||
+    testType === "digit_span"
+  ) {
+    return data as CognitiveTestData;
+  }
+
+  return undefined;
+}
+
+function summarizeCognitiveResult(result: CognitiveTestData): string {
+  if (result.testType === "reaction_time") {
+    const median = Number.isFinite(result.medianRtMs)
+      ? `${Math.round(result.medianRtMs)} ms`
+      : "—";
+    const cv = Number.isFinite(result.cv) ? formatNumber(result.cv, 2) : "—";
+    return `Median ${median} · CV ${cv}`;
+  }
+
+  if (result.testType === "n_back") {
+    const accuracyPercent =
+      typeof result.accuracy === "number" && Number.isFinite(result.accuracy)
+        ? Math.round(result.accuracy * 100)
+        : undefined;
+    return `d' ${formatNumber(result.dPrime, 2)}${
+      accuracyPercent !== undefined ? ` · ${accuracyPercent}% accuracy` : ""
+    }`;
+  }
+
+  if (result.testType === "trail_making") {
+    const seconds = Number.isFinite(result.completionTimeMs)
+      ? Math.round(result.completionTimeMs / 1000)
+      : undefined;
+    const errors =
+      typeof result.errorCount === "number" && Number.isFinite(result.errorCount)
+        ? result.errorCount
+        : undefined;
+    return `Part ${result.part}${seconds !== undefined ? ` · ${seconds}s` : ""}${
+      errors !== undefined ? ` · Errors ${errors}` : ""
+    }`;
+  }
+
+  const modeLabel = capitalize(result.mode);
+  return `${modeLabel} max span ${result.maxSpan}`;
+}
+
+function formatCognitiveLabel(result: CognitiveTestData): string {
+  if (result.testType === "reaction_time") {
+    return `Reaction time (${capitalize(result.mode)})`;
+  }
+  if (result.testType === "n_back") {
+    return `N-back (${result.nLevel}-back)`;
+  }
+  if (result.testType === "trail_making") {
+    return `Trail Making (Part ${result.part})`;
+  }
+  return `Digit Span (${capitalize(result.mode)})`;
+}
+
 function formatDateTime(timestamp: number): string {
   return new Intl.DateTimeFormat(undefined, {
     dateStyle: "medium",
@@ -587,6 +693,9 @@ function formatDateTime(timestamp: number): string {
   }).format(new Date(timestamp));
 }
 
+function capitalize(value: string): string {
+  return value.length === 0 ? value : `${value[0].toUpperCase()}${value.slice(1)}`;
+}
 interface SnapshotRowProps {
   label: string;
   value: string;
