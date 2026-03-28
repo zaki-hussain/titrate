@@ -2,7 +2,9 @@ import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/Button/Button";
 import { Input } from "@/components/Input/Input";
+import { useMeasurementSources } from "@/db/hooks";
 import { createEntry } from "@/db/operations";
+import { normalizeSourceInput } from "@/utils/sources";
 import styles from "@/features/heart-rate/HeartRateForm.module.css";
 
 interface HeartRateFormErrors {
@@ -12,8 +14,10 @@ interface HeartRateFormErrors {
 
 export function HeartRateForm() {
   const navigate = useNavigate();
+  const knownSources = useMeasurementSources();
   const [bpm, setBpm] = useState("");
   const [occurredAt, setOccurredAt] = useState(toDateTimeLocalString(new Date()));
+  const [source, setSource] = useState("");
   const [notes, setNotes] = useState("");
   const [errors, setErrors] = useState<HeartRateFormErrors>({});
   const [isSaving, setIsSaving] = useState(false);
@@ -45,6 +49,7 @@ export function HeartRateForm() {
         occurredAt: occurredAtTimestamp,
         data: {
           bpm: bpmValue,
+          source: normalizeSourceInput(source),
           notes: notes.trim() || undefined,
         },
       });
@@ -80,6 +85,15 @@ export function HeartRateForm() {
         error={errors.occurredAt}
       />
       <p className={styles.helperText}>Defaults to now. You can edit if logging later.</p>
+
+      <Input
+        label="Source (optional)"
+        value={source}
+        onChange={setSource}
+        placeholder="Device or method"
+        suggestions={knownSources}
+        autoComplete="off"
+      />
 
       <div className={styles.notesField}>
         <label className={styles.notesLabel} htmlFor="heart-rate-notes">

@@ -46,6 +46,7 @@ export interface BloodPressureData {
   systolic: number;
   diastolic: number;
   pulse?: number;
+  source?: string;
   arm?: BloodPressureArm;
   position?: BloodPressurePosition;
   notes?: string;
@@ -53,12 +54,14 @@ export interface BloodPressureData {
 
 export interface HeartRateData {
   bpm: number;
+  source?: string;
   notes?: string;
 }
 
 export interface WeightData {
   value: number;
   unit: WeightUnit;
+  source?: string;
   notes?: string;
 }
 
