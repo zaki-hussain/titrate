@@ -44,16 +44,33 @@
   line-height: var(--line-height-tight);
 }
 
+.sectionHelper {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
+}
+
 .formFields {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
 }
 
+.targetsGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--space-3);
+}
+
 .measurementList {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
+}
+
+.measurementRowLink {
+  text-decoration: none;
+  color: inherit;
 }
 
 .measurementRow {

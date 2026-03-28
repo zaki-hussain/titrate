@@ -4,6 +4,7 @@ export type ThemeMode = "system" | "light" | "dark";
 export const GLOBAL_WEIGHT_UNIT_KEY = "weightUnit";
 export const GLOBAL_HEIGHT_UNIT_KEY = "heightUnit";
 export const THEME_MODE_KEY = "theme";
+export const MEAL_TARGETS_KEY = "mealTargets";
 
 export interface LastMedicationSetting {
   molecule?: Molecule;
@@ -22,6 +23,17 @@ export interface ProfileSettings {
   heightUnit?: HeightUnit;
 }
 
+export interface MealTargets {
+  calories?: number;
+  protein?: number;
+  carbohydrates?: number;
+  fat?: number;
+  saturates?: number;
+  sugars?: number;
+  fibre?: number;
+  salt?: number;
+}
+
 export interface Settings {
   accentColor?: string;
   weightUnit?: WeightUnit;
@@ -31,6 +43,7 @@ export interface Settings {
   lastSyncTimestamp?: number;
   dateOfBirth?: string;
   sex?: "male" | "female" | "other";
+  mealTargets?: MealTargets;
 }
 
 export interface SettingRecord<TValue = unknown> {

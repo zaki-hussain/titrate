@@ -1,48 +1,34 @@
-import { Link } from "react-router-dom";
-import {
-  Brain,
-  HeartPulse,
-  Pill,
-  Ruler,
-  Scale,
-  StickyNote,
-  UtensilsCrossed,
-  type LucideIcon,
-} from "lucide-react";
-import { EntryCard } from "@/components/EntryCard/EntryCard";
 import { Card } from "@/components/Card/Card";
-import { useCustomDrugs, useEntries, useSetting } from "@/db/hooks";
+import { useCustomDrugs, useEntries, useGlobalUnits, useSetting } from "@/db/hooks";
 import { DRUG_LIBRARY } from "@/data/drug-library";
 import {
   PkCurveChart,
   type PkDoseMarker,
 } from "@/features/pharmacokinetics/PkCurveChart";
 import {
+  convertWeightValue,
   formatHeightForDisplay,
+  formatNumber,
   formatWeightForDisplay,
-  DEFAULT_HEIGHT_UNIT,
-  DEFAULT_WEIGHT_UNIT,
-  resolveDisplayWeightUnit,
+  normalizeStoredHeightInches,
 } from "@/features/settings/measurement";
-import type { Drug, Entry } from "@/types/metrics";
+import type { CognitiveTestData, Drug, Entry, HeightUnit, WeightUnit } from "@/types/metrics";
+import { MEAL_TARGETS_KEY, type MealTargets } from "@/types/settings";
 import styles from "@/pages/DashboardPage.module.css";
-
-const MAX_RECENT_ENTRIES = 10;
 
 export function DashboardPage() {
   const entries = useEntries();
   const customDrugs = useCustomDrugs();
-  const weightUnitSetting = useSetting<"kg" | "lbs">("weightUnit");
-  const heightUnitSetting = useSetting<"cm" | "ft_in">("heightUnit");
   const availableDrugs = [...DRUG_LIBRARY, ...customDrugs];
-  const displayWeightUnit = weightUnitSetting?.value ?? DEFAULT_WEIGHT_UNIT;
-  const displayHeightUnit = heightUnitSetting?.value ?? DEFAULT_HEIGHT_UNIT;
+  const displayUnits = useGlobalUnits();
   const todayEntries = entries.filter((entry) => isToday(entry.occurredAt));
-  const recentEntries = todayEntries.slice(0, MAX_RECENT_ENTRIES);
-  const medicationCount = todayEntries.filter((entry) => entry.type === "medication").length;
-  const cognitiveTestCount = todayEntries.filter((entry) => entry.type === "cognitive-test").length;
-  const mealCount = todayEntries.filter((entry) => entry.type === "meal").length;
-  const noteCount = todayEntries.filter((entry) => entry.type === "note").length;
+  const mealTargetsSetting = useSetting<MealTargets>(MEAL_TARGETS_KEY);
+  const mealTargets = normalizeMealTargets(mealTargetsSetting?.value);
+  const todayMeals = todayEntries.filter((entry) => entry.type === "meal");
+  const heartSnapshot = buildHeartSnapshot(entries);
+  const bodySnapshot = buildBodySnapshot(entries);
+  const nutritionTotals = summarizeMeals(todayMeals);
+  const cognitiveSnapshot = buildCognitiveSnapshot(entries);
 
   const latestDrugProfile = resolveLatestTodayDrugProfile(todayEntries, availableDrugs);
   const pkDoses = latestDrugProfile ? buildPkDoses(todayEntries, latestDrugProfile) : [];
@@ -55,108 +41,192 @@ export function DashboardPage() {
         <p className={styles.subtitle}>Today · {formatDateLabel(new Date())}</p>
       </header>
 
-      <div className={styles.summaryGrid}>
-        <SummaryLinkCard
-          icon={Pill}
-          label="Medications"
-          value={String(medicationCount)}
-          detail="logged today"
-          to="/log?type=medication"
-        />
-        <SummaryLinkCard
-          icon={HeartPulse}
-          label="Blood Pressure"
-          value={formatLatestBloodPressure(todayEntries)}
-          detail="latest today"
-          to="/log?type=blood-pressure"
-        />
-        <SummaryLinkCard
-          icon={Scale}
-          label="Weight"
-          value={formatLatestWeight(todayEntries, displayWeightUnit)}
-          detail="latest today"
-          to="/log?type=weight"
-        />
-        <SummaryLinkCard
-          icon={Ruler}
-          label="Height"
-          value={formatLatestHeight(todayEntries, displayHeightUnit)}
-          detail="latest"
-          to="/log?type=height"
-        />
-        <SummaryLinkCard
-          icon={UtensilsCrossed}
-          label="Meals"
-          value={String(mealCount)}
-          detail="logged today"
-          to="/log?type=meal"
-        />
-        <SummaryLinkCard
-          icon={StickyNote}
-          label="Notes"
-          value={String(noteCount)}
-          detail="logged today"
-          to="/log?type=note"
-        />
-        <SummaryLinkCard
-          icon={Brain}
-          label="Cognitive Tests"
-          value={String(cognitiveTestCount)}
-          detail="completed today"
-          to="/tests"
-        />
-      </div>
-
       {shouldShowPkChart && latestDrugProfile ? (
         <Card className={styles.pkCard}>
           <PkCurveChart drug={latestDrugProfile} doses={pkDoses} />
         </Card>
-      ) : null}
-
-      <section className={styles.section}>
-        <h3 className={styles.sectionTitle}>Recent entries</h3>
-        {recentEntries.length === 0 ? (
-          <Card>
-            <p className={styles.emptyText}>No entries logged today yet.</p>
-          </Card>
-        ) : (
-          <div className={styles.list}>
-            {recentEntries.map((entry) => (
-              <EntryCard key={entry.id} entry={entry} />
-            ))}
+      ) : (
+        <Card className={styles.pkCard}>
+          <div className={styles.cardHeader}>
+            <h3 className={styles.sectionTitle}>Predicted concentration</h3>
+            <p className={styles.sectionSubtitle}>Log today&apos;s doses to view the curve</p>
           </div>
-        )}
-      </section>
+          <p className={styles.emptyText}>
+            Add a medication entry for today to see the predicted concentration curve.
+          </p>
+        </Card>
+      )}
+
+      <div className={styles.snapshotGrid}>
+        <Card className={styles.snapshotCard}>
+          <div className={styles.cardHeader}>
+            <h3 className={styles.sectionTitle}>Heart snapshot</h3>
+            <p className={styles.sectionSubtitle}>Latest cardiovascular readings</p>
+          </div>
+          <dl className={styles.snapshotList}>
+            <SnapshotRow
+              label="Blood pressure"
+              value={
+                heartSnapshot.bloodPressure
+                  ? formatBloodPressure(heartSnapshot.bloodPressure)
+                  : "Not recorded"
+              }
+              meta={
+                heartSnapshot.bloodPressure
+                  ? formatDateTime(heartSnapshot.bloodPressure.occurredAt)
+                  : undefined
+              }
+            />
+            <SnapshotRow
+              label="Heart rate"
+              value={
+                heartSnapshot.heartRate ? `${heartSnapshot.heartRate.bpm} bpm` : "Not recorded"
+              }
+              meta={
+                heartSnapshot.heartRate
+                  ? formatDateTime(heartSnapshot.heartRate.occurredAt)
+                  : undefined
+              }
+            />
+            <SnapshotRow
+              label="Mean heart rate"
+              value={
+                heartSnapshot.meanHeartRate
+                  ? `${formatNumber(heartSnapshot.meanHeartRate.bpm, 1)} bpm`
+                  : "Not enough data"
+              }
+              meta={
+                heartSnapshot.meanHeartRate
+                  ? `${heartSnapshot.meanHeartRate.count} readings in the last hour`
+                  : "Need 2+ readings in the last hour"
+              }
+            />
+          </dl>
+        </Card>
+        <Card className={styles.snapshotCard}>
+          <div className={styles.cardHeader}>
+            <h3 className={styles.sectionTitle}>Body metrics</h3>
+            <p className={styles.sectionSubtitle}>Latest measurements</p>
+          </div>
+          <dl className={styles.snapshotList}>
+            <SnapshotRow
+              label="Weight"
+              value={
+                bodySnapshot.weight
+                  ? formatWeightForDisplay(
+                      bodySnapshot.weight.value,
+                      bodySnapshot.weight.unit,
+                      displayUnits.weightUnit,
+                    )
+                  : "Not recorded"
+              }
+              meta={
+                bodySnapshot.weight ? formatDateTime(bodySnapshot.weight.occurredAt) : undefined
+              }
+            />
+            <SnapshotRow
+              label="Height"
+              value={
+                bodySnapshot.height
+                  ? formatHeightForDisplay(
+                      normalizeStoredHeightInches(
+                        bodySnapshot.height.value,
+                        bodySnapshot.height.unit,
+                      ),
+                      displayUnits.heightUnit,
+                    )
+                  : "Not recorded"
+              }
+              meta={
+                bodySnapshot.height ? formatDateTime(bodySnapshot.height.occurredAt) : undefined
+              }
+            />
+            <SnapshotRow
+              label="BMI"
+              value={
+                typeof bodySnapshot.bmi === "number"
+                  ? `${formatNumber(bodySnapshot.bmi, 1)} kg/m²`
+                  : "Need weight and height"
+              }
+              meta={
+                typeof bodySnapshot.bmi === "number"
+                  ? "Based on latest weight and height"
+                  : undefined
+              }
+            />
+          </dl>
+        </Card>
+        <Card className={styles.snapshotCard}>
+          <div className={styles.cardHeader}>
+            <h3 className={styles.sectionTitle}>Nutrition</h3>
+            <p className={styles.sectionSubtitle}>Today vs targets</p>
+          </div>
+          <dl className={styles.snapshotList}>
+            <ProgressStat
+              label="Calories"
+              total={nutritionTotals.calories}
+              unit="kcal"
+              target={mealTargets.calories}
+            />
+            <ProgressStat
+              label="Fat"
+              total={nutritionTotals.fat}
+              unit="g"
+              target={mealTargets.fat}
+            />
+            <ProgressStat
+              label="Saturates"
+              total={nutritionTotals.saturates}
+              unit="g"
+              target={mealTargets.saturates}
+            />
+            <ProgressStat
+              label="Carbohydrates"
+              total={nutritionTotals.carbohydrates}
+              unit="g"
+              target={mealTargets.carbohydrates}
+            />
+            <ProgressStat
+              label="Sugars"
+              total={nutritionTotals.sugars}
+              unit="g"
+              target={mealTargets.sugars}
+            />
+            <ProgressStat
+              label="Fibre"
+              total={nutritionTotals.fibre}
+              unit="g"
+              target={mealTargets.fibre}
+            />
+            <ProgressStat
+              label="Protein"
+              total={nutritionTotals.protein}
+              unit="g"
+              target={mealTargets.protein}
+            />
+            <ProgressStat
+              label="Salt"
+              total={nutritionTotals.salt}
+              unit="g"
+              target={mealTargets.salt}
+            />
+          </dl>
+        </Card>
+        <Card className={styles.snapshotCard}>
+          <div className={styles.cardHeader}>
+            <h3 className={styles.sectionTitle}>Cognitive tests</h3>
+            <p className={styles.sectionSubtitle}>Most recent score</p>
+          </div>
+          <dl className={styles.snapshotList}>
+            <SnapshotRow
+              label={cognitiveSnapshot ? cognitiveSnapshot.label : "Latest result"}
+              value={cognitiveSnapshot ? cognitiveSnapshot.summary : "No tests logged yet"}
+              meta={cognitiveSnapshot ? formatDateTime(cognitiveSnapshot.occurredAt) : undefined}
+            />
+          </dl>
+        </Card>
+      </div>
     </section>
-  );
-}
-
-interface SummaryStatCardProps {
-  icon: LucideIcon;
-  label: string;
-  value: string;
-  detail: string;
-  to: string;
-}
-
-function SummaryLinkCard({
-  icon: Icon,
-  label,
-  value,
-  detail,
-  to,
-}: SummaryStatCardProps) {
-  return (
-    <Link to={to} className={styles.summaryLink}>
-      <Card className={styles.statCard}>
-        <div className={styles.statHeader}>
-          <Icon className={styles.statIcon} aria-hidden="true" />
-          <p className={styles.statLabel}>{label}</p>
-        </div>
-        {value ? <p className={styles.statValue}>{value}</p> : null}
-        {detail ? <p className={styles.statDetail}>{detail}</p> : null}
-      </Card>
-    </Link>
   );
 }
 
@@ -177,72 +247,6 @@ function formatDateLabel(date: Date): string {
     day: "numeric",
     year: "numeric",
   });
-}
-
-function formatLatestBloodPressure(entries: Entry[]): string {
-  const latest = entries.find((entry) => entry.type === "blood-pressure");
-  if (!latest) {
-    return "—";
-  }
-
-  const systolic = getNumericField(latest, "systolic");
-  const diastolic = getNumericField(latest, "diastolic");
-  if (systolic === undefined || diastolic === undefined) {
-    return "—";
-  }
-
-  return `${Math.round(systolic)}/${Math.round(diastolic)}`;
-}
-
-function formatLatestWeight(entries: Entry[], displayWeightUnit: "kg" | "lbs"): string {
-  const latest = entries.find((entry) => entry.type === "weight");
-  if (!latest) {
-    return "—";
-  }
-
-  const value = getNumericField(latest, "value");
-  const unit = resolveDisplayWeightUnit(getStringField(latest, "unit"));
-  if (value === undefined) {
-    return "—";
-  }
-
-  return formatWeightForDisplay(value, unit, displayWeightUnit);
-}
-
-function formatLatestHeight(
-  entries: Entry[],
-  displayHeightUnit: "cm" | "ft_in",
-): string {
-  const latest = entries.find((entry) => entry.type === "height");
-  if (!latest) {
-    return "—";
-  }
-
-  const valueInInches = getNumericField(latest, "value");
-  if (valueInInches === undefined) {
-    return "—";
-  }
-
-  return formatHeightForDisplay(valueInInches, displayHeightUnit);
-}
-
-function getNumericField(entry: Entry, field: string): number | undefined {
-  const value = (entry.data as Record<string, unknown>)[field];
-  if (typeof value === "number" && Number.isFinite(value)) {
-    return value;
-  }
-  if (typeof value === "string") {
-    const parsed = Number.parseFloat(value);
-    if (Number.isFinite(parsed)) {
-      return parsed;
-    }
-  }
-  return undefined;
-}
-
-function getStringField(entry: Entry, field: string): string | undefined {
-  const value = (entry.data as Record<string, unknown>)[field];
-  return typeof value === "string" ? value : undefined;
 }
 
 function buildPkDoses(entries: Entry[], drug: Drug): PkDoseMarker[] {
@@ -379,4 +383,417 @@ function getMedicationSnapshot(entry: Entry): MedicationSnapshot | undefined {
 
 function isPositiveFiniteNumber(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value) && value > 0;
+}
+
+interface BloodPressureSnapshot {
+  systolic: number;
+  diastolic: number;
+  occurredAt: number;
+}
+
+interface HeartRateSnapshot {
+  bpm: number;
+  occurredAt: number;
+}
+
+interface HeartSnapshot {
+  bloodPressure?: BloodPressureSnapshot;
+  heartRate?: HeartRateSnapshot;
+  meanHeartRate?: { bpm: number; count: number };
+}
+
+function buildHeartSnapshot(entries: Entry[], now = Date.now()): HeartSnapshot {
+  const bloodPressureEntry = entries.find((entry) => entry.type === "blood-pressure");
+  const heartRateEntry = entries.find((entry) => entry.type === "heart-rate");
+  const hourAgo = now - 60 * 60 * 1000;
+
+  const heartRatesPastHour = entries
+    .filter((entry) => entry.type === "heart-rate" && entry.occurredAt >= hourAgo)
+    .map((entry) => getNumericFieldFromData(entry.data, "bpm"))
+    .filter((value): value is number => Number.isFinite(value));
+
+  const meanHeartRate =
+    heartRatesPastHour.length > 1
+      ? heartRatesPastHour.reduce((sum, value) => sum + value, 0) / heartRatesPastHour.length
+      : undefined;
+
+  return {
+    bloodPressure: normalizeBloodPressure(bloodPressureEntry),
+    heartRate: normalizeHeartRate(heartRateEntry),
+    meanHeartRate: meanHeartRate
+      ? { bpm: meanHeartRate, count: heartRatesPastHour.length }
+      : undefined,
+  };
+}
+
+function normalizeBloodPressure(entry: Entry | undefined): BloodPressureSnapshot | undefined {
+  if (!entry || entry.type !== "blood-pressure") {
+    return undefined;
+  }
+
+  const systolic = getNumericFieldFromData(entry.data, "systolic");
+  const diastolic = getNumericFieldFromData(entry.data, "diastolic");
+  if (!isFiniteNumber(systolic) || !isFiniteNumber(diastolic)) {
+    return undefined;
+  }
+
+  return {
+    systolic,
+    diastolic,
+    occurredAt: entry.occurredAt,
+  };
+}
+
+function normalizeHeartRate(entry: Entry | undefined): HeartRateSnapshot | undefined {
+  if (!entry || entry.type !== "heart-rate") {
+    return undefined;
+  }
+
+  const bpm = getNumericFieldFromData(entry.data, "bpm");
+  if (!isFiniteNumber(bpm)) {
+    return undefined;
+  }
+
+  return {
+    bpm,
+    occurredAt: entry.occurredAt,
+  };
+}
+
+function getNumericFieldFromData(
+  data: Record<string, unknown>,
+  field: string,
+): number | undefined {
+  const value = data[field];
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return value;
+  }
+  if (typeof value === "string") {
+    const parsed = Number.parseFloat(value);
+    if (Number.isFinite(parsed)) {
+      return parsed;
+    }
+  }
+  return undefined;
+}
+
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value);
+}
+
+function formatBloodPressure(bloodPressure: BloodPressureSnapshot): string {
+  return `${Math.round(bloodPressure.systolic)}/${Math.round(bloodPressure.diastolic)} mmHg`;
+}
+
+interface WeightSnapshot {
+  value: number;
+  unit: WeightUnit;
+  occurredAt: number;
+}
+
+interface HeightSnapshot {
+  value: number;
+  unit: HeightUnit | "in";
+  occurredAt: number;
+}
+
+interface BodySnapshot {
+  weight?: WeightSnapshot;
+  height?: HeightSnapshot;
+  bmi?: number;
+}
+
+function buildBodySnapshot(entries: Entry[]): BodySnapshot {
+  const weightEntry = entries.find((entry) => entry.type === "weight");
+  const heightEntry = entries.find((entry) => entry.type === "height");
+
+  const weight = normalizeWeight(weightEntry);
+  const height = normalizeHeight(heightEntry);
+  const bmi = weight && height ? computeBmi(weight, height) : undefined;
+
+  return { weight, height, bmi };
+}
+
+function normalizeWeight(entry: Entry | undefined): WeightSnapshot | undefined {
+  if (!entry || entry.type !== "weight") {
+    return undefined;
+  }
+
+  const value = getNumericFieldFromData(entry.data, "value");
+  const unit = resolveWeightUnit(entry.data.unit);
+  if (!isFiniteNumber(value) || !unit) {
+    return undefined;
+  }
+
+  return {
+    value,
+    unit,
+    occurredAt: entry.occurredAt,
+  };
+}
+
+function resolveWeightUnit(value: unknown): WeightUnit | undefined {
+  return value === "kg" || value === "lbs" ? value : undefined;
+}
+
+function normalizeHeight(entry: Entry | undefined): HeightSnapshot | undefined {
+  if (!entry || entry.type !== "height") {
+    return undefined;
+  }
+
+  const value = getNumericFieldFromData(entry.data, "value");
+  const unit = resolveHeightUnit(entry.data.unit);
+  if (!isFiniteNumber(value) || !unit) {
+    return undefined;
+  }
+
+  return {
+    value,
+    unit,
+    occurredAt: entry.occurredAt,
+  };
+}
+
+function resolveHeightUnit(value: unknown): HeightUnit | "in" | undefined {
+  if (value === "cm" || value === "ft_in" || value === "in") {
+    return value;
+  }
+  return undefined;
+}
+
+const METRES_PER_INCH = 0.0254;
+
+function computeBmi(weight: WeightSnapshot, height: HeightSnapshot): number | undefined {
+  const weightKg = convertWeightValue(weight.value, weight.unit, "kg");
+  const heightInches = normalizeStoredHeightInches(height.value, height.unit);
+  if (!isFiniteNumber(weightKg) || !isFiniteNumber(heightInches) || heightInches <= 0) {
+    return undefined;
+  }
+
+  const heightMetres = heightInches * METRES_PER_INCH;
+  return weightKg / (heightMetres * heightMetres);
+}
+
+interface MealTotals {
+  calories: number;
+  protein: number;
+  carbohydrates: number;
+  fat: number;
+  saturates: number;
+  sugars: number;
+  fibre: number;
+  salt: number;
+}
+
+function summarizeMeals(entries: Entry[]): MealTotals {
+  return entries
+    .filter((entry) => entry.type === "meal")
+    .reduce<MealTotals>(
+      (totals, entry) => ({
+        calories: totals.calories + (getNumericFieldFromData(entry.data, "calories") ?? 0),
+        protein: totals.protein + (getNumericFieldFromData(entry.data, "protein") ?? 0),
+        carbohydrates:
+          totals.carbohydrates + (getNumericFieldFromData(entry.data, "carbohydrates") ?? 0),
+        fat: totals.fat + (getNumericFieldFromData(entry.data, "fat") ?? 0),
+        saturates: totals.saturates + (getNumericFieldFromData(entry.data, "saturates") ?? 0),
+        sugars: totals.sugars + (getNumericFieldFromData(entry.data, "sugars") ?? 0),
+        fibre: totals.fibre + (getNumericFieldFromData(entry.data, "fibre") ?? 0),
+        salt: totals.salt + (getNumericFieldFromData(entry.data, "salt") ?? 0),
+      }),
+      { calories: 0, protein: 0, carbohydrates: 0, fat: 0, saturates: 0, sugars: 0, fibre: 0, salt: 0 },
+    );
+}
+
+function normalizeMealTargets(raw?: MealTargets): MealTargets {
+  if (!raw) {
+    return {};
+  }
+
+  const normalized: MealTargets = {};
+  if (isNonNegativeNumber(raw.calories)) {
+    normalized.calories = raw.calories;
+  }
+  if (isNonNegativeNumber(raw.protein)) {
+    normalized.protein = raw.protein;
+  }
+  if (isNonNegativeNumber(raw.carbohydrates)) {
+    normalized.carbohydrates = raw.carbohydrates;
+  }
+  if (isNonNegativeNumber(raw.fat)) {
+    normalized.fat = raw.fat;
+  }
+  if (isNonNegativeNumber(raw.saturates)) {
+    normalized.saturates = raw.saturates;
+  }
+  if (isNonNegativeNumber(raw.sugars)) {
+    normalized.sugars = raw.sugars;
+  }
+  if (isNonNegativeNumber(raw.fibre)) {
+    normalized.fibre = raw.fibre;
+  }
+  if (isNonNegativeNumber(raw.salt)) {
+    normalized.salt = raw.salt;
+  }
+
+  return normalized;
+}
+
+function isNonNegativeNumber(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0;
+}
+
+interface CognitiveSnapshot {
+  label: string;
+  summary: string;
+  occurredAt: number;
+}
+
+function buildCognitiveSnapshot(entries: Entry[]): CognitiveSnapshot | undefined {
+  const latest = entries.find((entry) => entry.type === "cognitive-test");
+  if (!latest) {
+    return undefined;
+  }
+
+  const data = asCognitiveTestData(latest.data);
+  if (!data) {
+    return undefined;
+  }
+
+  return {
+    label: formatCognitiveLabel(data),
+    summary: summarizeCognitiveResult(data),
+    occurredAt: latest.occurredAt,
+  };
+}
+
+function asCognitiveTestData(value: unknown): CognitiveTestData | undefined {
+  if (!value || typeof value !== "object") {
+    return undefined;
+  }
+
+  const data = value as Record<string, unknown>;
+  const testType = data.testType;
+  if (
+    testType === "reaction_time" ||
+    testType === "n_back" ||
+    testType === "trail_making" ||
+    testType === "digit_span"
+  ) {
+    return data as unknown as CognitiveTestData;
+  }
+
+  return undefined;
+}
+
+function summarizeCognitiveResult(result: CognitiveTestData): string {
+  if (result.testType === "reaction_time") {
+    const median = Number.isFinite(result.medianRtMs)
+      ? `${Math.round(result.medianRtMs)} ms`
+      : "—";
+    const cv = Number.isFinite(result.cv) ? formatNumber(result.cv, 2) : "—";
+    return `Median ${median} · CV ${cv}`;
+  }
+
+  if (result.testType === "n_back") {
+    const accuracyPercent =
+      typeof result.accuracy === "number" && Number.isFinite(result.accuracy)
+        ? Math.round(result.accuracy * 100)
+        : undefined;
+    return `d' ${formatNumber(result.dPrime, 2)}${
+      accuracyPercent !== undefined ? ` · ${accuracyPercent}% accuracy` : ""
+    }`;
+  }
+
+  if (result.testType === "trail_making") {
+    const seconds = Number.isFinite(result.completionTimeMs)
+      ? Math.round(result.completionTimeMs / 1000)
+      : undefined;
+    const errors =
+      typeof result.errorCount === "number" && Number.isFinite(result.errorCount)
+        ? result.errorCount
+        : undefined;
+    return `Part ${result.part}${seconds !== undefined ? ` · ${seconds}s` : ""}${
+      errors !== undefined ? ` · Errors ${errors}` : ""
+    }`;
+  }
+
+  const modeLabel = capitalize(result.mode);
+  return `${modeLabel} max span ${result.maxSpan}`;
+}
+
+function formatCognitiveLabel(result: CognitiveTestData): string {
+  if (result.testType === "reaction_time") {
+    return `Reaction time (${capitalize(result.mode)})`;
+  }
+  if (result.testType === "n_back") {
+    return `N-back (${result.nLevel}-back)`;
+  }
+  if (result.testType === "trail_making") {
+    return `Trail Making (Part ${result.part})`;
+  }
+  return `Digit Span (${capitalize(result.mode)})`;
+}
+
+function formatDateTime(timestamp: number): string {
+  return new Intl.DateTimeFormat(undefined, {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(new Date(timestamp));
+}
+
+function capitalize(value: string): string {
+  return value.length === 0 ? value : `${value[0].toUpperCase()}${value.slice(1)}`;
+}
+interface SnapshotRowProps {
+  label: string;
+  value: string;
+  meta?: string;
+}
+
+function SnapshotRow({ label, value, meta }: SnapshotRowProps) {
+  return (
+    <div className={styles.snapshotRow}>
+      <dt className={styles.snapshotLabel}>{label}</dt>
+      <dd className={styles.snapshotValueBlock}>
+        <span className={styles.snapshotValue}>{value}</span>
+        <span className={styles.snapshotMeta}>{meta ?? "—"}</span>
+      </dd>
+    </div>
+  );
+}
+
+interface ProgressStatProps {
+  label: string;
+  total: number;
+  unit: string;
+  target?: number;
+}
+
+function ProgressStat({ label, total, unit, target }: ProgressStatProps) {
+  const safeTotal = Number.isFinite(total) ? total : 0;
+  const hasTarget = typeof target === "number" && Number.isFinite(target) && target > 0;
+  const progress = hasTarget ? Math.min((safeTotal / target) * 100, 100) : 0;
+
+  return (
+    <div className={styles.snapshotRow}>
+      <dt className={styles.snapshotLabel}>{label}</dt>
+      <dd className={styles.progressValueBlock}>
+        <div className={styles.progressHeader}>
+          <span className={styles.snapshotValue}>
+            {`${formatNumber(safeTotal, unit === "kcal" ? 0 : 1)} ${unit}`}
+          </span>
+          <span className={styles.snapshotMeta}>
+            {hasTarget
+              ? `${formatNumber(safeTotal, unit === "kcal" ? 0 : 1)} / ${formatNumber(target, unit === "kcal" ? 0 : 1)} ${unit}`
+              : "No target set"}
+          </span>
+        </div>
+        {hasTarget ? (
+          <div className={styles.progressBar} aria-hidden="true">
+            <div className={styles.progressBarFill} style={{ width: `${progress}%` }} />
+          </div>
+        ) : null}
+      </dd>
+    </div>
+  );
 }
