@@ -360,7 +360,7 @@ Used for destructive actions (delete) to prevent accidental data loss.
 
 ### Dashboard (Home)
 
-The landing page. Shows today's summary and quick-add actions.
+The landing page. Shows today's summary and recent entries.
 
 ```
 ┌────────────────────────────────────┐
@@ -391,8 +391,8 @@ The landing page. Shows today's summary and quick-add actions.
 └────────────────────────────────────┘
 ```
 
-- **Summary cards**: 2×2 grid. Each shows an icon, a number, and a label. Tapping opens that metric type's detail/log page.
-- **"+ Add entry" card**: Accent-muted background, acts as the primary CTA.
+- **Summary cards**: Grid of today's key metric types (including cognitive tests). Each shows an icon, a value/count, and a label. Tapping opens the relevant logging/testing flow.
+- **No separate quick actions block**: The summary cards are the primary navigation surface for logging and review.
 - **Recent entries**: Last 5-10 entries from today, as compact entry cards.
 
 ### Log Entry
@@ -474,6 +474,7 @@ A full-screen page for creating a new entry.
 
 - Grouped by date, reverse chronological.
 - Filter button opens a dropdown/bottom sheet with metric type checkboxes.
+- Initial state requires selecting one or more metric types before entries are shown (explicit, user-driven filtering).
 - Infinite scroll or "Load more" for older entries.
 - Tap an entry to open the **Entry Detail View** (see below).
 
