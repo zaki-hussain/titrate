@@ -5,6 +5,7 @@ import {
   PkCurveChart,
   type PkDoseMarker,
 } from "@/features/pharmacokinetics/PkCurveChart";
+import { formatNumber } from "@/features/settings/measurement";
 import type { Drug, Entry } from "@/types/metrics";
 import styles from "@/pages/DashboardPage.module.css";
 
@@ -13,6 +14,7 @@ export function DashboardPage() {
   const customDrugs = useCustomDrugs();
   const availableDrugs = [...DRUG_LIBRARY, ...customDrugs];
   const todayEntries = entries.filter((entry) => isToday(entry.occurredAt));
+  const heartSnapshot = buildHeartSnapshot(entries);
 
   const latestDrugProfile = resolveLatestTodayDrugProfile(todayEntries, availableDrugs);
   const pkDoses = latestDrugProfile ? buildPkDoses(todayEntries, latestDrugProfile) : [];
@@ -40,6 +42,62 @@ export function DashboardPage() {
           </p>
         </Card>
       )}
+
+      <div className={styles.snapshotGrid}>
+        <Card className={styles.snapshotCard}>
+          <div className={styles.cardHeader}>
+            <h3 className={styles.sectionTitle}>Heart snapshot</h3>
+            <p className={styles.sectionSubtitle}>Latest cardiovascular readings</p>
+          </div>
+          <dl className={styles.snapshotList}>
+            <div className={styles.snapshotRow}>
+              <dt className={styles.snapshotLabel}>Blood pressure</dt>
+              <dd className={styles.snapshotValueBlock}>
+                <span className={styles.snapshotValue}>
+                  {heartSnapshot.bloodPressure
+                    ? formatBloodPressure(heartSnapshot.bloodPressure)
+                    : "Not recorded"}
+                </span>
+                <span className={styles.snapshotMeta}>
+                  {heartSnapshot.bloodPressure
+                    ? formatDateTime(heartSnapshot.bloodPressure.occurredAt)
+                    : "—"}
+                </span>
+              </dd>
+            </div>
+            <div className={styles.snapshotRow}>
+              <dt className={styles.snapshotLabel}>Heart rate</dt>
+              <dd className={styles.snapshotValueBlock}>
+                <span className={styles.snapshotValue}>
+                  {heartSnapshot.heartRate
+                    ? `${heartSnapshot.heartRate.bpm} bpm`
+                    : "Not recorded"}
+                </span>
+                <span className={styles.snapshotMeta}>
+                  {heartSnapshot.heartRate
+                    ? formatDateTime(heartSnapshot.heartRate.occurredAt)
+                    : "—"}
+                </span>
+              </dd>
+            </div>
+            <div className={styles.snapshotRow}>
+              <dt className={styles.snapshotLabel}>Mean (past hour)</dt>
+              <dd className={styles.snapshotValueBlock}>
+                <span className={styles.snapshotValue}>
+                  {heartSnapshot.meanHeartRate
+                    ? `${formatNumber(heartSnapshot.meanHeartRate.bpm, 1)} bpm`
+                    : "Not enough data"}
+                </span>
+                <span className={styles.snapshotMeta}>
+                  {heartSnapshot.meanHeartRate
+                    ? `${heartSnapshot.meanHeartRate.count} readings`
+                    : "Need 2+ readings"}
+                </span>
+              </dd>
+            </div>
+          </dl>
+        </Card>
+      </div>
     </section>
   );
 }
@@ -197,4 +255,107 @@ function getMedicationSnapshot(entry: Entry): MedicationSnapshot | undefined {
 
 function isPositiveFiniteNumber(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value) && value > 0;
+}
+
+interface BloodPressureSnapshot {
+  systolic: number;
+  diastolic: number;
+  occurredAt: number;
+}
+
+interface HeartRateSnapshot {
+  bpm: number;
+  occurredAt: number;
+}
+
+interface HeartSnapshot {
+  bloodPressure?: BloodPressureSnapshot;
+  heartRate?: HeartRateSnapshot;
+  meanHeartRate?: { bpm: number; count: number };
+}
+
+function buildHeartSnapshot(entries: Entry[], now = Date.now()): HeartSnapshot {
+  const bloodPressureEntry = entries.find((entry) => entry.type === "blood-pressure");
+  const heartRateEntry = entries.find((entry) => entry.type === "heart-rate");
+  const hourAgo = now - 60 * 60 * 1000;
+
+  const heartRatesPastHour = entries
+    .filter((entry) => entry.type === "heart-rate" && entry.occurredAt >= hourAgo)
+    .map((entry) => getNumericFieldFromData(entry.data, "bpm"))
+    .filter((value): value is number => Number.isFinite(value));
+
+  const meanHeartRate =
+    heartRatesPastHour.length > 1
+      ? heartRatesPastHour.reduce((sum, value) => sum + value, 0) / heartRatesPastHour.length
+      : undefined;
+
+  return {
+    bloodPressure: normalizeBloodPressure(bloodPressureEntry),
+    heartRate: normalizeHeartRate(heartRateEntry),
+    meanHeartRate: meanHeartRate
+      ? { bpm: meanHeartRate, count: heartRatesPastHour.length }
+      : undefined,
+  };
+}
+
+function normalizeBloodPressure(entry: Entry | undefined): BloodPressureSnapshot | undefined {
+  if (!entry || entry.type !== "blood-pressure") {
+    return undefined;
+  }
+
+  const systolic = getNumericFieldFromData(entry.data, "systolic");
+  const diastolic = getNumericFieldFromData(entry.data, "diastolic");
+  if (!Number.isFinite(systolic) || !Number.isFinite(diastolic)) {
+    return undefined;
+  }
+
+  return {
+    systolic,
+    diastolic,
+    occurredAt: entry.occurredAt,
+  };
+}
+
+function normalizeHeartRate(entry: Entry | undefined): HeartRateSnapshot | undefined {
+  if (!entry || entry.type !== "heart-rate") {
+    return undefined;
+  }
+
+  const bpm = getNumericFieldFromData(entry.data, "bpm");
+  if (!Number.isFinite(bpm)) {
+    return undefined;
+  }
+
+  return {
+    bpm,
+    occurredAt: entry.occurredAt,
+  };
+}
+
+function getNumericFieldFromData(
+  data: Record<string, unknown>,
+  field: string,
+): number | undefined {
+  const value = data[field];
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return value;
+  }
+  if (typeof value === "string") {
+    const parsed = Number.parseFloat(value);
+    if (Number.isFinite(parsed)) {
+      return parsed;
+    }
+  }
+  return undefined;
+}
+
+function formatBloodPressure(bloodPressure: BloodPressureSnapshot): string {
+  return `${Math.round(bloodPressure.systolic)}/${Math.round(bloodPressure.diastolic)} mmHg`;
+}
+
+function formatDateTime(timestamp: number): string {
+  return new Intl.DateTimeFormat(undefined, {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(new Date(timestamp));
 }
