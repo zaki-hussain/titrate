@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { EntryCard } from "@/components/EntryCard/EntryCard";
 import { Card } from "@/components/Card/Card";
-import { useCustomDrugs, useEntries } from "@/db/hooks";
+import { useCustomDrugs, useEntries, useSetting } from "@/db/hooks";
 import { DRUG_LIBRARY } from "@/data/drug-library";
 import {
   PkCurveChart,
@@ -21,8 +21,9 @@ import {
 import {
   formatHeightForDisplay,
   formatWeightForDisplay,
-  type GlobalDisplaySettings,
-  resolveGlobalDisplaySettings,
+  DEFAULT_HEIGHT_UNIT,
+  DEFAULT_WEIGHT_UNIT,
+  resolveDisplayWeightUnit,
 } from "@/features/settings/measurement";
 import type { Drug, Entry } from "@/types/metrics";
 import styles from "@/pages/DashboardPage.module.css";
@@ -32,8 +33,11 @@ const MAX_RECENT_ENTRIES = 10;
 export function DashboardPage() {
   const entries = useEntries();
   const customDrugs = useCustomDrugs();
+  const weightUnitSetting = useSetting<"kg" | "lbs">("weightUnit");
+  const heightUnitSetting = useSetting<"cm" | "ft_in">("heightUnit");
   const availableDrugs = [...DRUG_LIBRARY, ...customDrugs];
-  const displaySettings: GlobalDisplaySettings = resolveGlobalDisplaySettings();
+  const displayWeightUnit = weightUnitSetting?.value ?? DEFAULT_WEIGHT_UNIT;
+  const displayHeightUnit = heightUnitSetting?.value ?? DEFAULT_HEIGHT_UNIT;
   const todayEntries = entries.filter((entry) => isToday(entry.occurredAt));
   const recentEntries = todayEntries.slice(0, MAX_RECENT_ENTRIES);
   const medicationCount = todayEntries.filter((entry) => entry.type === "medication").length;
@@ -70,14 +74,14 @@ export function DashboardPage() {
         <SummaryLinkCard
           icon={Scale}
           label="Weight"
-          value={formatLatestWeight(todayEntries, displaySettings)}
+          value={formatLatestWeight(todayEntries, displayWeightUnit)}
           detail="latest today"
           to="/log?type=weight"
         />
         <SummaryLinkCard
           icon={Ruler}
           label="Height"
-          value={formatLatestHeight(todayEntries, displaySettings)}
+          value={formatLatestHeight(todayEntries, displayHeightUnit)}
           detail="latest"
           to="/log?type=height"
         />
@@ -222,27 +226,24 @@ function formatLatestBloodPressure(entries: Entry[]): string {
   return `${Math.round(systolic)}/${Math.round(diastolic)}`;
 }
 
-function formatLatestWeight(
-  entries: Entry[],
-  displaySettings: GlobalDisplaySettings,
-): string {
+function formatLatestWeight(entries: Entry[], displayWeightUnit: "kg" | "lbs"): string {
   const latest = entries.find((entry) => entry.type === "weight");
   if (!latest) {
     return "—";
   }
 
   const value = getNumericField(latest, "value");
-  const unit = getStringField(latest, "unit");
+  const unit = resolveDisplayWeightUnit(getStringField(latest, "unit"));
   if (value === undefined) {
     return "—";
   }
 
-  return formatWeightForDisplay(value, unit, displaySettings.weightUnit);
+  return formatWeightForDisplay(value, unit, displayWeightUnit);
 }
 
 function formatLatestHeight(
   entries: Entry[],
-  displaySettings: GlobalDisplaySettings,
+  displayHeightUnit: "cm" | "ft_in",
 ): string {
   const latest = entries.find((entry) => entry.type === "height");
   if (!latest) {
@@ -254,7 +255,7 @@ function formatLatestHeight(
     return "—";
   }
 
-  return formatHeightForDisplay(valueInInches, displaySettings.heightUnit);
+  return formatHeightForDisplay(valueInInches, displayHeightUnit);
 }
 
 function getNumericField(entry: Entry, field: string): number | undefined {

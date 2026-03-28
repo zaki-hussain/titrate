@@ -8,10 +8,9 @@ import { Select } from "@/components/Select/Select";
 import { useEntry, useGlobalUnits } from "@/db/hooks";
 import { deleteEntry, updateEntry } from "@/db/operations";
 import {
-  cmToInches,
+  convertWeightValue,
   formatHeightFromInches,
   formatWeightForUnit,
-  inchesToCm,
   parseHeightInputToInches,
   type HeightDisplayUnit,
 } from "@/features/settings/measurement";
@@ -265,8 +264,11 @@ export function EntryDetailPage() {
         if (!Number.isFinite(displayedValue) || displayedValue <= 0) {
           return;
         }
-        const value =
-          globalUnits.weightUnit === "kg" ? displayedValue : displayedValue / 2.2046226218;
+        const value = convertWeightValue(
+          displayedValue,
+          globalUnits.weightUnit,
+          "kg",
+        );
         if (!Number.isFinite(value) || value <= 0) {
           return;
         }

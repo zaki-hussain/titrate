@@ -169,18 +169,24 @@ export function SettingsFeaturePage() {
 
       <Card className={styles.card}>
         <h3 className={styles.sectionTitle}>Data Management</h3>
-        <div className={styles.settingsRows}>
-          <Link className={styles.settingsRowLink} to="/settings/profile">
+        <div className={styles.dataManagementList}>
+          <Link className={styles.settingsLink} to="/settings/profile">
             <span>Profile</span>
-            <span aria-hidden="true">›</span>
+            <span className={styles.settingsChevron} aria-hidden="true">
+              ›
+            </span>
           </Link>
-          <Link className={styles.settingsRowLink} to="/settings/meals">
+          <Link className={styles.settingsLink} to="/settings/meals">
             <span>Meals</span>
-            <span aria-hidden="true">›</span>
+            <span className={styles.settingsChevron} aria-hidden="true">
+              ›
+            </span>
           </Link>
-          <Link className={styles.settingsRowLink} to="/settings/medications">
+          <Link className={styles.settingsLink} to="/settings/medications">
             <span>Medications</span>
-            <span aria-hidden="true">›</span>
+            <span className={styles.settingsChevron} aria-hidden="true">
+              ›
+            </span>
           </Link>
         </div>
       </Card>

@@ -6,11 +6,10 @@ import { Select } from "@/components/Select/Select";
 import { useSetting } from "@/db/hooks";
 import { createEntry } from "@/db/operations";
 import type { HeightSource, HeightUnit } from "@/types/metrics";
-import { GLOBAL_HEIGHT_UNIT_KEY } from "@/types/settings";
 import {
-  inchesToCm,
-  inchesToFeetInches,
-  normalizeInchesFromFeetInches,
+  convertUnitToInches,
+  feetInchesToTotalInches,
+  HEIGHT_UNIT_KEY,
 } from "@/features/settings/measurement";
 import styles from "@/features/height/HeightForm.module.css";
 
@@ -29,7 +28,7 @@ interface HeightFormErrors {
 
 export function HeightForm() {
   const navigate = useNavigate();
-  const globalHeightUnitSetting = useSetting<HeightUnit>(GLOBAL_HEIGHT_UNIT_KEY);
+  const globalHeightUnitSetting = useSetting<HeightUnit>(HEIGHT_UNIT_KEY);
   const heightUnit: HeightUnit = globalHeightUnitSetting?.value ?? "cm";
 
   const [value, setValue] = useState("");
@@ -58,14 +57,14 @@ export function HeightForm() {
         nextErrors.inches = "Enter inches between 0 and 11.99.";
       }
       if (!nextErrors.feet && !nextErrors.inches) {
-        storedHeightInches = normalizeInchesFromFeetInches(parsedFeet, parsedInches);
+        storedHeightInches = feetInchesToTotalInches(parsedFeet, parsedInches);
       }
     } else {
       const numericValue = Number.parseFloat(value);
       if (!Number.isFinite(numericValue) || numericValue <= 0) {
         nextErrors.value = "Enter a valid height value.";
       } else {
-        storedHeightInches = numericValue / inchesToCm(1);
+        storedHeightInches = convertUnitToInches(numericValue, "cm");
       }
     }
 

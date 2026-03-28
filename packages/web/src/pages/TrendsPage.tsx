@@ -14,8 +14,13 @@ import {
 import { Card } from "@/components/Card/Card";
 import { Select } from "@/components/Select/Select";
 import { BloodPressureTrendChart, WeightTrendChart } from "@/components/Chart/Chart";
-import { useEntries } from "@/db/hooks";
-import { getDisplayWeightValue, resolveDisplayWeightUnit } from "@/features/settings/measurement";
+import { useEntries, useSetting } from "@/db/hooks";
+import {
+  DEFAULT_WEIGHT_UNIT,
+  getDisplayWeightValue,
+  resolveDisplayWeightUnit,
+  type WeightUnitLike,
+} from "@/features/settings/measurement";
 import type { Entry } from "@/types/metrics";
 import styles from "@/pages/TrendsPage.module.css";
 
@@ -45,6 +50,10 @@ const RANGE_OPTIONS = [
 
 export function TrendsPage() {
   const entries = useEntries();
+  const displayWeightUnitSetting = useSetting<"kg" | "lbs">("weightUnit");
+  const displayWeightUnit = resolveDisplayWeightUnit(
+    displayWeightUnitSetting?.value ?? DEFAULT_WEIGHT_UNIT,
+  );
   const [metricType, setMetricType] = useState<TrendsMetricType>("blood-pressure");
   const [cognitiveType, setCognitiveType] = useState<CognitiveTrendType>("reaction_time");
   const [range, setRange] = useState<RangeOption>("30d");
@@ -72,7 +81,10 @@ export function TrendsPage() {
   }, [cognitiveType, metricType]);
 
   const bpData = useMemo(() => buildBloodPressureSeries(inRangeEntries), [inRangeEntries]);
-  const weightData = useMemo(() => buildWeightSeries(inRangeEntries), [inRangeEntries]);
+  const weightData = useMemo(
+    () => buildWeightSeries(inRangeEntries, displayWeightUnit),
+    [displayWeightUnit, inRangeEntries],
+  );
   const cognitiveData = useMemo(() => buildCognitiveSeries(inRangeEntries), [inRangeEntries]);
 
   const stats = useMemo(
@@ -321,7 +333,10 @@ function buildBloodPressureSeries(entries: Entry[]): BloodPressurePoint[] {
     .sort((left, right) => left.occurredAt - right.occurredAt);
 }
 
-function buildWeightSeries(entries: Entry[]): WeightPoint[] {
+function buildWeightSeries(
+  entries: Entry[],
+  displayWeightUnit: WeightUnitLike,
+): WeightPoint[] {
   return entries
     .filter((entry) => entry.type === "weight")
     .map((entry) => {
@@ -329,9 +344,9 @@ function buildWeightSeries(entries: Entry[]): WeightPoint[] {
       const storedUnit = asWeightUnit(data.unit);
       const rawValue = asNumber(data.value);
       const value =
-        rawValue === undefined
+        rawValue === undefined || storedUnit === undefined
           ? Number.NaN
-          : getDisplayWeightValue(rawValue, storedUnit, resolveDisplayWeightUnit());
+          : getDisplayWeightValue(rawValue, storedUnit, displayWeightUnit);
       return {
         occurredAt: entry.occurredAt,
         label: formatChartLabel(entry.occurredAt),

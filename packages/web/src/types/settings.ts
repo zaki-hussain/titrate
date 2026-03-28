@@ -1,6 +1,9 @@
 import type { HeightUnit, Molecule, WeightUnit } from "@/types/metrics";
 
 export type ThemeMode = "system" | "light" | "dark";
+export const GLOBAL_WEIGHT_UNIT_KEY = "weightUnit";
+export const GLOBAL_HEIGHT_UNIT_KEY = "heightUnit";
+export const THEME_MODE_KEY = "theme";
 
 export interface LastMedicationSetting {
   molecule?: Molecule;

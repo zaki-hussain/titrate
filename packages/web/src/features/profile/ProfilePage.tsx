@@ -3,9 +3,13 @@ import { Link } from "react-router-dom";
 import { Card } from "@/components/Card/Card";
 import { Input } from "@/components/Input/Input";
 import { Select } from "@/components/Select/Select";
-import { useEntries, useProfile } from "@/db/hooks";
+import { useEntries, useGlobalUnits, useProfile } from "@/db/hooks";
 import { setProfileField } from "@/db/operations";
-import { formatHeightFromInches, formatWeight } from "@/features/settings/measurement";
+import {
+  formatHeightFromInches,
+  formatWeightForDisplay,
+  normalizeStoredHeightInches,
+} from "@/features/settings/measurement";
 import styles from "@/features/profile/ProfilePage.module.css";
 
 const SEX_OPTIONS = [
@@ -17,7 +21,7 @@ const SEX_OPTIONS = [
 
 export function ProfilePage() {
   const profile = useProfile();
-  const displayUnits = profile.measurementUnits ?? { weight: "kg", height: "cm" };
+  const globalUnits = useGlobalUnits();
   const weightEntries = useEntries("weight");
   const heightEntries = useEntries("height");
 
@@ -60,7 +64,13 @@ export function ProfilePage() {
               <dd className={styles.measurementValueBlock}>
                 <span className={styles.measurementValue}>
                   {latestWeight
-                    ? formatWeight(latestWeight.value, latestWeight.unit, displayUnits.weight)
+                    ? formatWeightForDisplay(
+                        latestWeight.value,
+                        latestWeight.unit === "kg" || latestWeight.unit === "lbs"
+                          ? latestWeight.unit
+                          : "kg",
+                        globalUnits.weightUnit,
+                      )
                     : "Not recorded"}
                 </span>
                 <span className={styles.measurementMeta}>
@@ -77,7 +87,7 @@ export function ProfilePage() {
               <dd className={styles.measurementValueBlock}>
                 <span className={styles.measurementValue}>
                   {latestHeight
-                    ? formatHeightFromInches(latestHeight.valueInches, displayUnits.height)
+                    ? formatHeightFromInches(latestHeight.valueInches, globalUnits.heightUnit)
                     : "Not recorded"}
                 </span>
                 <span className={styles.measurementMeta}>
@@ -109,8 +119,8 @@ async function handleSexChange(value: string): Promise<void> {
 
 interface LatestMeasurement {
   valueInches: number;
-  value?: number;
-  unit?: string;
+  value: number;
+  unit: "kg" | "lbs" | "in" | "cm" | "ft_in";
   recordedAt: number;
 }
 
@@ -128,14 +138,14 @@ function getLatestMeasurement(
     return undefined;
   }
 
-  const unit = typeof latestEntry.data.unit === "string" ? latestEntry.data.unit : undefined;
+  const unit = asMeasurementUnit(latestEntry.data.unit);
+  if (!unit) {
+    return undefined;
+  }
+
+  const valueInches = normalizeStoredHeightInches(value, unit);
   return {
-    valueInches:
-      unit === "cm"
-        ? value / 2.54
-        : unit === "ft_in"
-          ? value * 12
-          : value,
+    valueInches,
     value,
     unit,
     recordedAt: latestEntry.occurredAt,
@@ -153,6 +163,16 @@ function asNumber(value: unknown): number | undefined {
   }
 
   return undefined;
+}
+
+function asMeasurementUnit(value: unknown): "kg" | "lbs" | "cm" | "ft_in" | "in" | undefined {
+  return value === "kg" ||
+    value === "lbs" ||
+    value === "cm" ||
+    value === "ft_in" ||
+    value === "in"
+    ? value
+    : undefined;
 }
 
 function formatDateTime(timestamp: number): string {

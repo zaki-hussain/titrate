@@ -12,10 +12,10 @@ import type { Entry } from "@/types/metrics";
 import {
   formatHeightForDisplay,
   formatWeightForDisplay,
-  type GlobalHeightUnit,
-  type WeightUnitLike,
+  type HeightDisplayUnit,
 } from "@/features/settings/measurement";
 import { useSetting } from "@/db/hooks";
+import type { WeightUnit } from "@/types/metrics";
 import styles from "@/components/EntryCard/EntryCard.module.css";
 
 interface EntryCardProps {
@@ -23,8 +23,8 @@ interface EntryCardProps {
 }
 
 export function EntryCard({ entry }: EntryCardProps) {
-  const displayWeightUnitSetting = useSetting<WeightUnitLike>("weightUnit");
-  const displayHeightUnitSetting = useSetting<GlobalHeightUnit>("heightUnit");
+  const displayWeightUnitSetting = useSetting<WeightUnit>("weightUnit");
+  const displayHeightUnitSetting = useSetting<HeightDisplayUnit>("heightUnit");
   const displayWeightUnit = displayWeightUnitSetting?.value ?? "kg";
   const displayHeightUnit = displayHeightUnitSetting?.value ?? "cm";
   const content = describeEntry(entry, displayWeightUnit, displayHeightUnit);
@@ -56,8 +56,8 @@ export function EntryCard({ entry }: EntryCardProps) {
 
 function describeEntry(
   entry: Entry,
-  displayWeightUnit: WeightUnitLike,
-  displayHeightUnit: GlobalHeightUnit,
+  displayWeightUnit: WeightUnit,
+  displayHeightUnit: HeightDisplayUnit,
 ): {
   Icon: typeof Pill;
   primary: string;
@@ -97,8 +97,11 @@ function describeEntry(
 
   if (entry.type === "weight") {
     const value = asNumber(data.value);
-    const unit = asString(data.unit) as WeightUnitLike | undefined;
-    const display = formatWeightForDisplay(value, unit, displayWeightUnit);
+    const unit = asWeightUnit(data.unit);
+    const display =
+      value !== undefined && unit
+        ? formatWeightForDisplay(value, unit, displayWeightUnit)
+        : undefined;
     return {
       Icon: Scale,
       primary: display ?? "Weight",
@@ -108,7 +111,10 @@ function describeEntry(
 
   if (entry.type === "height") {
     const inches = asNumber(data.value);
-    const display = formatHeightForDisplay(inches, displayHeightUnit);
+    const display =
+      inches !== undefined
+        ? formatHeightForDisplay(inches, displayHeightUnit)
+        : undefined;
     const source = asString(data.source);
     return {
       Icon: Ruler,
@@ -228,6 +234,10 @@ function asNumber(value: unknown): number | undefined {
     return Number.isFinite(parsed) ? parsed : undefined;
   }
   return undefined;
+}
+
+function asWeightUnit(value: unknown): WeightUnit | undefined {
+  return value === "kg" || value === "lbs" ? value : undefined;
 }
 
 function asStringArray(value: unknown): string[] | undefined {
