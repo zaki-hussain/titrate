@@ -92,6 +92,34 @@ export function ProfilePage() {
             value={formatTargetValue(mealTargets.fat)}
             onChange={(value) => void handleMealTargetChange("fat", value, mealTargets)}
           />
+          <Input
+            label="Saturates (g)"
+            type="number"
+            inputMode="decimal"
+            value={formatTargetValue(mealTargets.saturates)}
+            onChange={(value) => void handleMealTargetChange("saturates", value, mealTargets)}
+          />
+          <Input
+            label="Sugars (g)"
+            type="number"
+            inputMode="decimal"
+            value={formatTargetValue(mealTargets.sugars)}
+            onChange={(value) => void handleMealTargetChange("sugars", value, mealTargets)}
+          />
+          <Input
+            label="Fibre (g)"
+            type="number"
+            inputMode="decimal"
+            value={formatTargetValue(mealTargets.fibre)}
+            onChange={(value) => void handleMealTargetChange("fibre", value, mealTargets)}
+          />
+          <Input
+            label="Salt (g)"
+            type="number"
+            inputMode="decimal"
+            value={formatTargetValue(mealTargets.salt)}
+            onChange={(value) => void handleMealTargetChange("salt", value, mealTargets)}
+          />
         </div>
       </Card>
 

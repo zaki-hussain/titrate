@@ -28,6 +28,10 @@ export interface MealTargets {
   protein?: number;
   carbohydrates?: number;
   fat?: number;
+  saturates?: number;
+  sugars?: number;
+  fibre?: number;
+  salt?: number;
 }
 
 export interface Settings {

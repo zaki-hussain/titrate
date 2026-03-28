@@ -89,7 +89,7 @@ export function DashboardPage() {
               }
             />
             <SnapshotRow
-              label="Mean (past hour)"
+              label="Mean heart rate"
               value={
                 heartSnapshot.meanHeartRate
                   ? `${formatNumber(heartSnapshot.meanHeartRate.bpm, 1)} bpm`
@@ -97,8 +97,8 @@ export function DashboardPage() {
               }
               meta={
                 heartSnapshot.meanHeartRate
-                  ? `${heartSnapshot.meanHeartRate.count} readings`
-                  : "Need 2+ readings"
+                  ? `${heartSnapshot.meanHeartRate.count} readings in the last hour`
+                  : "Need 2+ readings in the last hour"
               }
             />
           </dl>
@@ -169,10 +169,16 @@ export function DashboardPage() {
               target={mealTargets.calories}
             />
             <ProgressStat
-              label="Protein"
-              total={nutritionTotals.protein}
+              label="Fat"
+              total={nutritionTotals.fat}
               unit="g"
-              target={mealTargets.protein}
+              target={mealTargets.fat}
+            />
+            <ProgressStat
+              label="Saturates"
+              total={nutritionTotals.saturates}
+              unit="g"
+              target={mealTargets.saturates}
             />
             <ProgressStat
               label="Carbohydrates"
@@ -181,10 +187,28 @@ export function DashboardPage() {
               target={mealTargets.carbohydrates}
             />
             <ProgressStat
-              label="Fat"
-              total={nutritionTotals.fat}
+              label="Sugars"
+              total={nutritionTotals.sugars}
               unit="g"
-              target={mealTargets.fat}
+              target={mealTargets.sugars}
+            />
+            <ProgressStat
+              label="Fibre"
+              total={nutritionTotals.fibre}
+              unit="g"
+              target={mealTargets.fibre}
+            />
+            <ProgressStat
+              label="Protein"
+              total={nutritionTotals.protein}
+              unit="g"
+              target={mealTargets.protein}
+            />
+            <ProgressStat
+              label="Salt"
+              total={nutritionTotals.salt}
+              unit="g"
+              target={mealTargets.salt}
             />
           </dl>
         </Card>
@@ -555,6 +579,10 @@ interface MealTotals {
   protein: number;
   carbohydrates: number;
   fat: number;
+  saturates: number;
+  sugars: number;
+  fibre: number;
+  salt: number;
 }
 
 function summarizeMeals(entries: Entry[]): MealTotals {
@@ -567,8 +595,12 @@ function summarizeMeals(entries: Entry[]): MealTotals {
         carbohydrates:
           totals.carbohydrates + (getNumericFieldFromData(entry.data, "carbohydrates") ?? 0),
         fat: totals.fat + (getNumericFieldFromData(entry.data, "fat") ?? 0),
+        saturates: totals.saturates + (getNumericFieldFromData(entry.data, "saturates") ?? 0),
+        sugars: totals.sugars + (getNumericFieldFromData(entry.data, "sugars") ?? 0),
+        fibre: totals.fibre + (getNumericFieldFromData(entry.data, "fibre") ?? 0),
+        salt: totals.salt + (getNumericFieldFromData(entry.data, "salt") ?? 0),
       }),
-      { calories: 0, protein: 0, carbohydrates: 0, fat: 0 },
+      { calories: 0, protein: 0, carbohydrates: 0, fat: 0, saturates: 0, sugars: 0, fibre: 0, salt: 0 },
     );
 }
 
@@ -589,6 +621,18 @@ function normalizeMealTargets(raw?: MealTargets): MealTargets {
   }
   if (isNonNegativeNumber(raw.fat)) {
     normalized.fat = raw.fat;
+  }
+  if (isNonNegativeNumber(raw.saturates)) {
+    normalized.saturates = raw.saturates;
+  }
+  if (isNonNegativeNumber(raw.sugars)) {
+    normalized.sugars = raw.sugars;
+  }
+  if (isNonNegativeNumber(raw.fibre)) {
+    normalized.fibre = raw.fibre;
+  }
+  if (isNonNegativeNumber(raw.salt)) {
+    normalized.salt = raw.salt;
   }
 
   return normalized;

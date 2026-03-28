@@ -372,7 +372,7 @@ The landing page. Focused, high-signal snapshots that sit under the PK graph.
 │ Heart snapshot                     │
 │  • BP 120/78 mmHg · 8:05 AM        │
 │  • HR 72 bpm · 8:10 AM             │
-│  • Mean last hour: 74 bpm (3)      │
+│  • Mean heart rate: 74 bpm (3 readings last hour)│
 ├────────────────────────────────────┤
 │ Body metrics                       │
 │  • Weight 78.5 kg · today          │
@@ -381,9 +381,13 @@ The landing page. Focused, high-signal snapshots that sit under the PK graph.
 ├────────────────────────────────────┤
 │ Nutrition                          │
 │  • Calories 850 / 2200 kcal        │
-│  • Protein 60 / 160 g              │
-│  • Carbs 95 / 240 g                │
 │  • Fat 32 / 70 g                   │
+│  • Saturates 8 / 20 g              │
+│  • Carbs 95 / 240 g                │
+│  • Sugars 30 / 90 g                │
+│  • Fibre 12 / 30 g                 │
+│  • Protein 60 / 160 g              │
+│  • Salt 2.5 / 6 g                  │
 ├────────────────────────────────────┤
 │ Cognitive tests                    │
 │  • Reaction time — Median 285 ms   │
@@ -393,7 +397,7 @@ The landing page. Focused, high-signal snapshots that sit under the PK graph.
 - **PK graph pinned to the top**: Full-width predicted concentration chart; shown whenever today has at least one medication entry. Empty state prompts the user to log a dose.
 - **Heart snapshot**: Latest blood pressure + timestamp, latest heart rate, and a mean heart rate for the past hour when at least two readings exist.
 - **Body metrics**: Latest weight and height readings in the user’s preferred units, plus an auto-calculated BMI when both are present.
-- **Nutrition progress**: Today’s calories and macros against daily targets defined in **Settings → Profile → Meal targets**. Targets are purely for display; they don’t affect validation.
+- **Nutrition progress**: Today’s calories and macros (fat, saturates, carbohydrates, sugars, fibre, protein, salt) against daily targets defined in **Settings → Profile → Meal targets**. Targets are purely for display; they don’t affect validation.
 - **Cognitive tests**: Summary of the most recent cognitive test result with timestamp.
 
 ### Log Entry
@@ -917,9 +921,13 @@ When medication doses are logged for today, a concentration curve card appears o
 │  Meal targets                      │
 │  ┌─────────────────────────────┐  │
 │  │ Calories (kcal) [2200     ] │  │
-│  │ Protein (g)     [160      ] │  │
-│  │ Carbs (g)       [240      ] │  │
 │  │ Fat (g)         [70       ] │  │
+│  │ Saturates (g)   [20       ] │  │
+│  │ Carbs (g)       [240      ] │  │
+│  │ Sugars (g)      [90       ] │  │
+│  │ Fibre (g)       [30       ] │  │
+│  │ Protein (g)     [160      ] │  │
+│  │ Salt (g)        [6        ] │  │
 │  └─────────────────────────────┘  │
 │                                    │
 │  Latest Measurements               │
