@@ -33,8 +33,9 @@ These features ship first. The app is usable day-one for manual health logging.
 | Feature | Detail |
 |---|---|
 | **Medication logging** | Direct profile selection: molecule → drug profile → dose. Users choose from the built-in PK drug library (or custom profiles they create), then set dose/time. The form autofills with the most recently used molecule+profile+dose combination so daily logging is ≤ 2 taps. Support multiple entries per day. See [Medication Catalog](#medication-catalog) for the full model. |
-| **Blood pressure logging** | Systolic, diastolic (mmHg). Optional: pulse (bpm), arm used, body position. |
-| **Weight logging** | Value in kg or lbs. Unit preference stored in settings. |
+| **Blood pressure logging** | Systolic, diastolic (mmHg). Optional: pulse (bpm) which creates/links to a heart rate entry at the same time, arm used, body position, source/device. |
+| **Heart rate logging** | Standalone heart rate entry with time, optional source, optional notes. Also auto-created when pulse is entered on a blood pressure log. |
+| **Weight logging** | Value in kg or lbs. Unit preference stored in settings. Optional source/device. |
 | **Entry history** | Scrollable, filterable list of all logged entries, grouped by date. Filter by metric type. |
 | **Basic trend charts** | Line charts for weight and blood pressure over a selectable time range (7d / 30d / 90d / all). |
 | **Quick-add flow** | From the home screen, ≤ 2 taps to reach a pre-filled entry form. Medication form auto-selects the most recently used molecule+profile+dose combo. |
@@ -191,7 +192,9 @@ These are the built-in metric types that ship with Phase 1. The data model treat
 |---|---|---|---|
 | `systolic` | number | yes | mmHg |
 | `diastolic` | number | yes | mmHg |
-| `pulse` | number | no | bpm |
+| `pulse` | number | no | bpm; when provided a linked heart rate entry is created so edits stay in sync |
+| `pulseEntryId` | string | no | Internal pointer to the linked heart rate entry (created automatically) |
+| `source` | string | no | Free-text device/source label shared with weight/heart rate forms |
 | `arm` | enum (left, right) | no | |
 | `position` | enum (sitting, standing, lying) | no | |
 | `notes` | string | no | |
@@ -202,6 +205,15 @@ These are the built-in metric types that ship with Phase 1. The data model treat
 |---|---|---|---|
 | `value` | number | yes | |
 | `unit` | enum (kg, lbs) | yes | Pulled from user settings |
+| `source` | string | no | Free-text device/source label shared with blood pressure/heart rate forms |
+| `notes` | string | no | |
+
+### Heart Rate
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `bpm` | number | yes | |
+| `source` | string | no | Free-text device/source label shared with blood pressure/weight forms |
 | `notes` | string | no | |
 
 ### Height

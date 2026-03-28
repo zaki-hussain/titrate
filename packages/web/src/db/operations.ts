@@ -18,6 +18,11 @@ type NewMealTemplateInput = Omit<MealTemplate, "id" | "createdAt" | "updatedAt">
 type MealTemplateUpdateInput = Partial<Omit<MealTemplate, "id" | "createdAt">>;
 type NewCustomDrugInput = Omit<Drug, "id" | "isCustom">;
 type CustomDrugUpdateInput = Partial<Omit<Drug, "id" | "isCustom">>;
+type PulseSyncUpdate = {
+  bpm?: number;
+  occurredAt?: number;
+  source?: string | null;
+};
 
 export async function createEntry(input: NewEntryInput): Promise<Entry> {
   const now = Date.now();
@@ -254,6 +259,55 @@ export async function updateCustomDrug(
 
 export async function deleteCustomDrug(id: string): Promise<void> {
   await db.customDrugs.delete(id);
+}
+
+async function getBloodPressureEntriesByPulseEntryId(pulseEntryId: string): Promise<Entry[]> {
+  const entries = await db.entries.where("type").equals("blood-pressure").toArray();
+  return entries.filter((entry) => {
+    if (entry.deletedAt) {
+      return false;
+    }
+    const data = entry.data as Record<string, unknown>;
+    return typeof data.pulseEntryId === "string" && data.pulseEntryId === pulseEntryId;
+  });
+}
+
+export async function syncBloodPressurePulseFromHeartRate(
+  pulseEntryId: string,
+  update: PulseSyncUpdate,
+): Promise<void> {
+  const entries = await getBloodPressureEntriesByPulseEntryId(pulseEntryId);
+  await Promise.all(
+    entries.map((entry) => {
+      const data = entry.data as Record<string, unknown>;
+      const currentSource = typeof data.source === "string" ? data.source : undefined;
+      const nextSource =
+        update.source === null ? undefined : update.source ?? currentSource;
+      return updateEntry(entry.id, {
+        occurredAt: update.occurredAt ?? entry.occurredAt,
+        data: {
+          ...data,
+          pulse: update.bpm ?? data.pulse,
+          pulseEntryId,
+          source: nextSource,
+        },
+      });
+    }),
+  );
+}
+
+export async function removePulseLink(pulseEntryId: string): Promise<void> {
+  const entries = await getBloodPressureEntriesByPulseEntryId(pulseEntryId);
+  await Promise.all(
+    entries.map((entry) => {
+      const data = { ...(entry.data as Record<string, unknown>) };
+      delete data.pulse;
+      delete data.pulseEntryId;
+      return updateEntry(entry.id, {
+        data,
+      });
+    }),
+  );
 }
 
 export async function setProfileField<TKey extends keyof ProfileSettings>(

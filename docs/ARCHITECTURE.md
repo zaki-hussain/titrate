@@ -298,7 +298,7 @@ Every entry in the database follows this shape:
 ```typescript
 interface Entry {
   id: string;            // UUID v4, generated client-side
-  type: string;          // metric type identifier: "medication", "blood-pressure", "weight", or user-defined
+  type: string;          // metric type identifier: "medication", "blood-pressure", "heart-rate", "weight", or user-defined
   occurredAt: number;    // Unix ms — when the event actually happened (user-editable, defaults to now)
   createdAt: number;     // Unix ms — when the entry was created in the app (system-set, immutable)
   updatedAt: number;     // Unix ms — last modification time
@@ -328,6 +328,7 @@ The `data` field holds the actual measurement values. Its shape depends on `type
 type MetricEntry =
   | { type: "medication";      data: MedicationData }
   | { type: "blood-pressure";  data: BloodPressureData }
+  | { type: "heart-rate";      data: HeartRateData }
   | { type: "weight";          data: WeightData }
   | { type: "height";          data: HeightData }
   | { type: "cognitive-test";  data: CognitiveTestData }
@@ -335,6 +336,8 @@ type MetricEntry =
   | { type: "note";            data: NoteData }
   | { type: string;            data: Record<string, unknown> }; // custom types
 ```
+
+Measurement-oriented entries (blood pressure, heart rate, weight) share an optional free-text `source` field so the user can tag the device or method used (e.g., "Omron cuff", "Withings scale"). When a pulse value is entered on a blood pressure form, a linked heart rate entry is created at the same timestamp; the blood pressure record stores `pulseEntryId` and mirrors the pulse value so edits to either side keep them in sync.
 
 ### Why a single `entries` table instead of per-type tables
 

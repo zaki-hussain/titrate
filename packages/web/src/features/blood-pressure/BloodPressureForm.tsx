@@ -67,17 +67,32 @@ export function BloodPressureForm() {
 
     try {
       setIsSaving(true);
+      const normalizedSource = normalizeSourceInput(source);
+      const pulseReading =
+        typeof pulseValue === "number" && Number.isFinite(pulseValue) && pulseValue > 0
+          ? pulseValue
+          : undefined;
+      const heartRateEntry =
+        pulseReading !== undefined
+          ? await createEntry({
+              type: "heart-rate",
+              occurredAt: occurredAtTimestamp,
+              data: {
+                bpm: pulseReading,
+                source: normalizedSource,
+              },
+            })
+          : undefined;
+
       await createEntry({
         type: "blood-pressure",
         occurredAt: occurredAtTimestamp,
         data: {
           systolic: systolicValue,
           diastolic: diastolicValue,
-          pulse:
-            typeof pulseValue === "number" && Number.isFinite(pulseValue) && pulseValue > 0
-              ? pulseValue
-              : undefined,
-          source: normalizeSourceInput(source),
+          pulse: pulseReading,
+          pulseEntryId: heartRateEntry?.id,
+          source: normalizedSource,
           arm: isBloodPressureArm(arm) ? arm : undefined,
           position: isBloodPressurePosition(position) ? position : undefined,
           notes: notes.trim() || undefined,

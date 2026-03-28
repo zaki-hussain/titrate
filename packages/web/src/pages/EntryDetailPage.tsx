@@ -6,7 +6,13 @@ import { ConfirmModal } from "@/components/ConfirmModal/ConfirmModal";
 import { Input } from "@/components/Input/Input";
 import { Select } from "@/components/Select/Select";
 import { useEntry, useGlobalUnits, useMeasurementSources } from "@/db/hooks";
-import { deleteEntry, updateEntry } from "@/db/operations";
+import {
+  createEntry,
+  deleteEntry,
+  removePulseLink,
+  syncBloodPressurePulseFromHeartRate,
+  updateEntry,
+} from "@/db/operations";
 import {
   convertWeightValue,
   formatHeightFromInches,
@@ -274,12 +280,48 @@ export function EntryDetailPage() {
           return;
         }
 
+        const existingPulseEntryId =
+          entry.type === "blood-pressure"
+            ? getString((entry.data as Record<string, unknown>).pulseEntryId)
+            : "";
+        const hasPulse = Number.isFinite(pulse ?? Number.NaN) && (pulse ?? 0) > 0;
+        let nextPulseEntryId = existingPulseEntryId;
+
+        if (hasPulse && typeof pulse === "number") {
+          if (nextPulseEntryId) {
+            await updateEntry(nextPulseEntryId, {
+              occurredAt: occurredAtTimestamp,
+              data: {
+                bpm: pulse,
+                source,
+              },
+            });
+          } else {
+            const heartRateEntry = await createEntry({
+              type: "heart-rate",
+              occurredAt: occurredAtTimestamp,
+              data: {
+                bpm: pulse,
+                source,
+              },
+            });
+            nextPulseEntryId = heartRateEntry.id;
+          }
+        }
+
+        if (!hasPulse && nextPulseEntryId) {
+          await removePulseLink(nextPulseEntryId);
+          await deleteEntry(nextPulseEntryId);
+          nextPulseEntryId = "";
+        }
+
         await updateEntry(entry.id, {
           occurredAt: occurredAtTimestamp,
           data: {
             systolic,
             diastolic,
-            pulse: Number.isFinite(pulse ?? Number.NaN) ? pulse : undefined,
+            pulse: hasPulse && typeof pulse === "number" ? pulse : undefined,
+            pulseEntryId: nextPulseEntryId || undefined,
             source,
             arm: editState.value.arm || undefined,
             position: editState.value.position || undefined,
@@ -300,6 +342,11 @@ export function EntryDetailPage() {
             source,
             notes: editState.value.notes.trim() || undefined,
           },
+        });
+        await syncBloodPressurePulseFromHeartRate(entry.id, {
+          bpm,
+          source: source ?? null,
+          occurredAt: occurredAtTimestamp,
         });
       } else if (editState.kind === "weight") {
         const displayedValue = Number.parseFloat(editState.value.value);
@@ -369,6 +416,16 @@ export function EntryDetailPage() {
   const confirmDelete = async () => {
     try {
       setIsDeleting(true);
+      if (entry.type === "blood-pressure") {
+        const pulseEntryId = getString((entry.data as Record<string, unknown>).pulseEntryId);
+        if (pulseEntryId) {
+          await removePulseLink(pulseEntryId);
+          await deleteEntry(pulseEntryId);
+        }
+      }
+      if (entry.type === "heart-rate") {
+        await removePulseLink(entry.id);
+      }
       await deleteEntry(entry.id);
       navigate("/history");
     } finally {

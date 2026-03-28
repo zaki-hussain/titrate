@@ -46,6 +46,7 @@ export interface BloodPressureData {
   systolic: number;
   diastolic: number;
   pulse?: number;
+  pulseEntryId?: string;
   source?: string;
   arm?: BloodPressureArm;
   position?: BloodPressurePosition;
