@@ -7,7 +7,15 @@ import { useEntries } from "@/db/hooks";
 import styles from "@/pages/HistoryPage.module.css";
 
 const PAGE_SIZE = 50;
-const DEFAULT_FILTER_TYPES = ["medication", "blood-pressure", "weight"];
+const DEFAULT_FILTER_TYPES = [
+  "medication",
+  "blood-pressure",
+  "weight",
+  "height",
+  "meal",
+  "note",
+  "cognitive-test",
+];
 
 const TYPE_LABELS: Record<string, string> = {
   medication: "Medication",
@@ -16,6 +24,7 @@ const TYPE_LABELS: Record<string, string> = {
   height: "Height",
   meal: "Meal",
   note: "Note",
+  "cognitive-test": "Cognitive Test",
 };
 
 export function HistoryPage() {
@@ -110,12 +119,7 @@ export function HistoryPage() {
                 <h3 className={styles.groupTitle}>{group.label}</h3>
                 <div className={styles.groupEntries}>
                   {group.entries.map((entry) => (
-                    <div
-                      key={entry.id}
-                      className={entry.type === "note" ? styles.noteEntry : undefined}
-                    >
-                      <EntryCard entry={entry} />
-                    </div>
+                    <EntryCard key={entry.id} entry={entry} />
                   ))}
                 </div>
               </section>
