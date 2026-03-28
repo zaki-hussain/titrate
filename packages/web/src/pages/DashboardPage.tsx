@@ -409,7 +409,7 @@ function normalizeBloodPressure(entry: Entry | undefined): BloodPressureSnapshot
 
   const systolic = getNumericFieldFromData(entry.data, "systolic");
   const diastolic = getNumericFieldFromData(entry.data, "diastolic");
-  if (!Number.isFinite(systolic) || !Number.isFinite(diastolic)) {
+  if (!isFiniteNumber(systolic) || !isFiniteNumber(diastolic)) {
     return undefined;
   }
 
@@ -426,7 +426,7 @@ function normalizeHeartRate(entry: Entry | undefined): HeartRateSnapshot | undef
   }
 
   const bpm = getNumericFieldFromData(entry.data, "bpm");
-  if (!Number.isFinite(bpm)) {
+  if (!isFiniteNumber(bpm)) {
     return undefined;
   }
 
@@ -451,6 +451,10 @@ function getNumericFieldFromData(
     }
   }
   return undefined;
+}
+
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value);
 }
 
 function formatBloodPressure(bloodPressure: BloodPressureSnapshot): string {
@@ -493,7 +497,7 @@ function normalizeWeight(entry: Entry | undefined): WeightSnapshot | undefined {
 
   const value = getNumericFieldFromData(entry.data, "value");
   const unit = resolveWeightUnit(entry.data.unit);
-  if (!Number.isFinite(value) || !unit) {
+  if (!isFiniteNumber(value) || !unit) {
     return undefined;
   }
 
@@ -515,7 +519,7 @@ function normalizeHeight(entry: Entry | undefined): HeightSnapshot | undefined {
 
   const value = getNumericFieldFromData(entry.data, "value");
   const unit = resolveHeightUnit(entry.data.unit);
-  if (!Number.isFinite(value) || !unit) {
+  if (!isFiniteNumber(value) || !unit) {
     return undefined;
   }
 
@@ -538,7 +542,7 @@ const METRES_PER_INCH = 0.0254;
 function computeBmi(weight: WeightSnapshot, height: HeightSnapshot): number | undefined {
   const weightKg = convertWeightValue(weight.value, weight.unit, "kg");
   const heightInches = normalizeStoredHeightInches(height.value, height.unit);
-  if (!Number.isFinite(weightKg) || !Number.isFinite(heightInches) || heightInches <= 0) {
+  if (!isFiniteNumber(weightKg) || !isFiniteNumber(heightInches) || heightInches <= 0) {
     return undefined;
   }
 
@@ -631,7 +635,7 @@ function asCognitiveTestData(value: unknown): CognitiveTestData | undefined {
     testType === "trail_making" ||
     testType === "digit_span"
   ) {
-    return data as CognitiveTestData;
+    return data as unknown as CognitiveTestData;
   }
 
   return undefined;

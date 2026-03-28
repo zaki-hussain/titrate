@@ -360,40 +360,41 @@ Used for destructive actions (delete) to prevent accidental data loss.
 
 ### Dashboard (Home)
 
-The landing page. Shows today's summary and recent entries.
+The landing page. Focused, high-signal snapshots that sit under the PK graph.
 
 ```
 ┌────────────────────────────────────┐
 │ Today · Mar 26, 2026               │
 ├────────────────────────────────────┤
-│                                    │
-│  ┌──────────┐  ┌──────────┐       │
-│  │ 💊 2      │  │ ♥ 120/80 │       │
-│  │ meds      │  │ mmHg     │       │
-│  │ logged    │  │ latest   │       │
-│  └──────────┘  └──────────┘       │
-│                                    │
-│  ┌──────────┐  ┌──────────┐       │
-│  │ ⚖ 78.5   │  │ + Add    │       │
-│  │ kg       │  │ entry    │       │
-│  │ latest   │  │          │       │
-│  └──────────┘  └──────────┘       │
-│                                    │
-│  Recent entries                    │
-│  ┌─────────────────────────────┐  │
-│  │ 💊 Lisinopril 10 mg  8:00AM │  │
-│  ├──────────────────────────────┤  │
-│  │ ♥ 120/80 mmHg        7:45AM │  │
-│  ├──────────────────────────────┤  │
-│  │ ⚖ 78.5 kg            7:30AM │  │
-│  └──────────────────────────────┘  │
-│                                    │
+│ Predicted concentration (full width│
+│ PK graph pinned to the top)        │
+├────────────────────────────────────┤
+│ Heart snapshot                     │
+│  • BP 120/78 mmHg · 8:05 AM        │
+│  • HR 72 bpm · 8:10 AM             │
+│  • Mean last hour: 74 bpm (3)      │
+├────────────────────────────────────┤
+│ Body metrics                       │
+│  • Weight 78.5 kg · today          │
+│  • Height 178 cm · Mar 1           │
+│  • BMI 24.8 (auto)                 │
+├────────────────────────────────────┤
+│ Nutrition                          │
+│  • Calories 850 / 2200 kcal        │
+│  • Protein 60 / 160 g              │
+│  • Carbs 95 / 240 g                │
+│  • Fat 32 / 70 g                   │
+├────────────────────────────────────┤
+│ Cognitive tests                    │
+│  • Reaction time — Median 285 ms   │
 └────────────────────────────────────┘
 ```
 
-- **Summary cards**: Grid of today's key metric types (including cognitive tests). Each shows an icon, a value/count, and a label. Tapping opens the relevant logging/testing flow.
-- **No separate quick actions block**: The summary cards are the primary navigation surface for logging and review.
-- **Recent entries**: Last 5-10 entries from today, as compact entry cards.
+- **PK graph pinned to the top**: Full-width predicted concentration chart; shown whenever today has at least one medication entry. Empty state prompts the user to log a dose.
+- **Heart snapshot**: Latest blood pressure + timestamp, latest heart rate, and a mean heart rate for the past hour when at least two readings exist.
+- **Body metrics**: Latest weight and height readings in the user’s preferred units, plus an auto-calculated BMI when both are present.
+- **Nutrition progress**: Today’s calories and macros against daily targets defined in **Settings → Profile → Meal targets**. Targets are purely for display; they don’t affect validation.
+- **Cognitive tests**: Summary of the most recent cognitive test result with timestamp.
 
 ### Log Entry
 
@@ -913,9 +914,12 @@ When medication doses are logged for today, a concentration curve card appears o
 │  │ Sex            [Male     ▼] │  │
 │  └─────────────────────────────┘  │
 │                                    │
-│  Units                             │
+│  Meal targets                      │
 │  ┌─────────────────────────────┐  │
-│  │ Height unit    [cm       ▼] │  │
+│  │ Calories (kcal) [2200     ] │  │
+│  │ Protein (g)     [160      ] │  │
+│  │ Carbs (g)       [240      ] │  │
+│  │ Fat (g)         [70       ] │  │
 │  └─────────────────────────────┘  │
 │                                    │
 │  Latest Measurements               │
@@ -926,6 +930,8 @@ When medication doses are logged for today, a concentration curve card appears o
 │                                    │
 └────────────────────────────────────┘
 ```
+
+- Meal targets are optional numeric goals that only inform the dashboard nutrition progress bar. They never block saving meals.
 
 ### Navigation (updated for Phase 1b)
 
