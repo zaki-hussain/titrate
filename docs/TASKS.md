@@ -2,6 +2,8 @@
 
 Phase 1 MVP and Phase 1b (ADHD focus features) broken into ordered, atomic tasks. Each task produces a working (if incomplete) app — no task leaves the build broken. Tasks are ordered by dependency: later tasks depend on earlier ones.
 
+**For Phase 3 (Sync Server) implementation tasks, see [SERVER_TASKS.md](SERVER_TASKS.md).**
+
 ---
 
 ## Git Workflow
