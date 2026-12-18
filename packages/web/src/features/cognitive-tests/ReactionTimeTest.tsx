@@ -11,6 +11,8 @@ export type ReactionTimeResultPayload = Omit<
 
 interface ReactionTimeTestProps {
   paused: boolean;
+  /** Reports when the participant is mid-test, so the runner can lock navigation. */
+  onActiveChange?: (active: boolean) => void;
   onComplete: (payload: ReactionTimeResultPayload) => void;
 }
 
@@ -50,8 +52,13 @@ const MODE_OPTIONS = [
   { value: "choice" as const, label: "Choice" },
 ];
 
-export function ReactionTimeTest({ paused, onComplete }: ReactionTimeTestProps) {
+export function ReactionTimeTest({ paused, onActiveChange, onComplete }: ReactionTimeTestProps) {
   const [uiPhase, setUiPhase] = useState<UiPhase>("setup");
+
+  const isActive = uiPhase === "countdown" || uiPhase === "running";
+  useEffect(() => {
+    onActiveChange?.(isActive);
+  }, [isActive, onActiveChange]);
   const [mode, setMode] = useState<ReactionTimeMode>("simple");
   const [trial, setTrial] = useState<Trial | null>(null);
   const [trialPhase, setTrialPhase] = useState<TrialPhase>("wait");

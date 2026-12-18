@@ -5,6 +5,7 @@ import { Badge, Button, EmptyState, IconButton } from "@/components/ui";
 import {
   TestState,
   useHighResTimer,
+  useNavigationLock,
   useTestStateMachine,
   useVisibilityGuard,
 } from "./testUtils";
@@ -24,6 +25,11 @@ export function CognitiveTestRunnerPage() {
   const testType = parseTestType(rawTestType);
 
   const stateMachine = useTestStateMachine(TestState.RUNNING);
+  // What the running test reports about itself. The state machine's RUNNING
+  // only means the test component is mounted, which is true on its
+  // instructions screen too.
+  const [testActive, setTestActive] = useState(false);
+  useNavigationLock(testActive);
   const timer = useHighResTimer();
   const visibility = useVisibilityGuard({ invalidateAfterMs: 5000 });
   const [isSaving, setIsSaving] = useState(false);
@@ -115,6 +121,7 @@ export function CognitiveTestRunnerPage() {
   const isRunning = stateMachine.state === TestState.RUNNING;
 
   const goNext = () => {
+    setTestActive(false);
     if (!nextInQueue) {
       navigate("/tests");
       return;
@@ -129,7 +136,7 @@ export function CognitiveTestRunnerPage() {
         <IconButton
           label="Leave test"
           onClick={() => navigate("/tests")}
-          disabled={isRunning}
+          disabled={testActive}
         >
           <ArrowLeft size={20} aria-hidden="true" />
         </IconButton>
@@ -158,18 +165,21 @@ export function CognitiveTestRunnerPage() {
           testType === "reaction_time" ? (
             <ReactionTimeTest
               paused={visibility.paused}
+              onActiveChange={setTestActive}
               onComplete={onReactionTimeComplete}
             />
           ) : testType === "n_back" ? (
-            <NBackTest paused={visibility.paused} onComplete={onNBackComplete} />
+            <NBackTest paused={visibility.paused} onActiveChange={setTestActive} onComplete={onNBackComplete} />
           ) : testType === "trail_making" ? (
             <TrailMakingTest
               paused={visibility.paused}
+              onActiveChange={setTestActive}
               onComplete={onTrailMakingComplete}
             />
           ) : (
             <DigitSpanTest
               paused={visibility.paused}
+              onActiveChange={setTestActive}
               onComplete={onDigitSpanComplete}
             />
           )

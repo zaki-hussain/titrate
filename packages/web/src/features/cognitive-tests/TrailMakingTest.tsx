@@ -43,11 +43,18 @@ export interface TrailMakingResultPayload {
 
 interface TrailMakingTestProps {
   paused: boolean;
+  /** Reports when the participant is mid-test, so the runner can lock navigation. */
+  onActiveChange?: (active: boolean) => void;
   onComplete: (payload: TrailMakingResultPayload) => void;
 }
 
-export function TrailMakingTest({ paused, onComplete }: TrailMakingTestProps) {
+export function TrailMakingTest({ paused, onActiveChange, onComplete }: TrailMakingTestProps) {
   const [uiPhase, setUiPhase] = useState<UiPhase>("instructions");
+
+  const isActive = uiPhase === "running" || uiPhase === "between";
+  useEffect(() => {
+    onActiveChange?.(isActive);
+  }, [isActive, onActiveChange]);
   const [betweenStep, setBetweenStep] = useState<BetweenStep | null>(null);
   const [currentRound, setCurrentRound] = useState<RoundDefinition | null>(null);
   const [partResults, setPartResults] = useState<TrailMakingPartResultPayload[]>([]);

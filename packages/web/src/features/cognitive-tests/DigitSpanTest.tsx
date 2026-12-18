@@ -37,6 +37,8 @@ type AdvanceAction = "nextTrial" | "nextSpan" | "completeMode";
 
 interface DigitSpanTestProps {
   paused: boolean;
+  /** Reports when the participant is mid-test, so the runner can lock navigation. */
+  onActiveChange?: (active: boolean) => void;
   onComplete: (payload: DigitSpanResultPayload) => void;
 }
 
@@ -71,9 +73,14 @@ interface PendingAdvance {
   completedModeResult?: DigitSpanResultPayloadItem;
 }
 
-export function DigitSpanTest({ paused, onComplete }: DigitSpanTestProps) {
+export function DigitSpanTest({ paused, onActiveChange, onComplete }: DigitSpanTestProps) {
   const [selection, setSelection] = useState<ModeSelection>("both");
   const [uiPhase, setUiPhase] = useState<UiPhase>("setup");
+
+  const isActive = uiPhase !== "setup" && uiPhase !== "results";
+  useEffect(() => {
+    onActiveChange?.(isActive);
+  }, [isActive, onActiveChange]);
   const [modeQueue, setModeQueue] = useState<DigitSpanMode[]>([]);
   const [activeModeIndex, setActiveModeIndex] = useState(0);
   const [modeState, setModeState] = useState<ModeRuntimeState | null>(null);

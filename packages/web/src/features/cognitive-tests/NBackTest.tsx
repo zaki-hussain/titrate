@@ -12,6 +12,8 @@ export type NBackResultPayload = Omit<
 
 interface NBackTestProps {
   paused: boolean;
+  /** Reports when the participant is mid-test, so the runner can lock navigation. */
+  onActiveChange?: (active: boolean) => void;
   onComplete: (payload: NBackResultPayload) => void;
 }
 
@@ -40,8 +42,13 @@ const LEVEL_OPTIONS = [
   { value: "3", label: "3-back" },
 ];
 
-export function NBackTest({ paused, onComplete }: NBackTestProps) {
+export function NBackTest({ paused, onActiveChange, onComplete }: NBackTestProps) {
   const [uiPhase, setUiPhase] = useState<UiPhase>("setup");
+
+  const isActive = uiPhase === "countdown" || uiPhase === "running";
+  useEffect(() => {
+    onActiveChange?.(isActive);
+  }, [isActive, onActiveChange]);
   const [nLevel, setNLevel] = useState(2);
   const [letters, setLetters] = useState<string[]>([]);
   const [trialIndex, setTrialIndex] = useState(0);
