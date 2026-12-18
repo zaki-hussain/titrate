@@ -579,7 +579,7 @@ function renderReadOnlyFields(entry: {
     ];
     return (
       <div className={styles.fields}>
-        <h3 className={styles.metricHeading}>Blood Pressure</h3>
+        <h3 className={styles.metricHeading}>Blood pressure</h3>
         {rows.map(([label, value]) => (
           <div key={label} className={styles.row}>
             <span className={styles.rowLabel}>{label}</span>
@@ -604,7 +604,7 @@ function renderReadOnlyFields(entry: {
     ];
     return (
       <div className={styles.fields}>
-        <h3 className={styles.metricHeading}>Heart Rate</h3>
+        <h3 className={styles.metricHeading}>Heart rate</h3>
         {rows.map(([label, value]) => (
           <div key={label} className={styles.row}>
             <span className={styles.rowLabel}>{label}</span>

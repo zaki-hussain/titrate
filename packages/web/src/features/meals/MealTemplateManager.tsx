@@ -1,5 +1,5 @@
 import { useMemo, useState, type FormEvent } from "react";
-import { Button, Card, ConfirmDialog, Input, PageHeader } from "@/components/ui";
+import { Button, Card, CardHeader, ConfirmDialog, Input, PageHeader } from "@/components/ui";
 import { useMealTemplates } from "@/db/hooks";
 import {
   createMealTemplate,
@@ -29,6 +29,7 @@ const EMPTY_DRAFT: TemplateDraft = {
 export function MealTemplateManager() {
   const templates = useMealTemplates();
   const [editingTemplateId, setEditingTemplateId] = useState<string | null>(null);
+  const [isFormOpen, setIsFormOpen] = useState(false);
   const [draft, setDraft] = useState<TemplateDraft>(EMPTY_DRAFT);
   const [isSaving, setIsSaving] = useState(false);
   const [templateIdToDelete, setTemplateIdToDelete] = useState<string | null>(null);
@@ -41,6 +42,13 @@ export function MealTemplateManager() {
   const startAdd = () => {
     setEditingTemplateId(null);
     setDraft(EMPTY_DRAFT);
+    setIsFormOpen(true);
+  };
+
+  const closeForm = () => {
+    setEditingTemplateId(null);
+    setDraft(EMPTY_DRAFT);
+    setIsFormOpen(false);
   };
 
   const startEdit = (templateId: string) => {
@@ -49,6 +57,7 @@ export function MealTemplateManager() {
       return;
     }
 
+    setIsFormOpen(true);
     setEditingTemplateId(template.id);
     setDraft({
       name: template.name,
@@ -77,8 +86,7 @@ export function MealTemplateManager() {
           ...nutritionValues,
         });
       }
-      setEditingTemplateId(null);
-      setDraft(EMPTY_DRAFT);
+      closeForm();
     } finally {
       setIsSaving(false);
     }
@@ -102,12 +110,14 @@ export function MealTemplateManager() {
       <PageHeader title="Meal templates" backTo="/settings" backLabel="Settings" />
 
       <Card className={styles.card}>
-        <div className={styles.cardHeader}>
-          <h3 className={styles.sectionTitle}>Saved templates</h3>
-          <Button variant="secondary" onClick={startAdd}>
-            Add template
-          </Button>
-        </div>
+        <CardHeader
+          title="Saved templates"
+          action={
+            <Button variant="secondary" onClick={startAdd}>
+              Add template
+            </Button>
+          }
+        />
         {templates.length === 0 ? (
           <p className={styles.emptyText}>No templates yet.</p>
         ) : (
@@ -135,10 +145,9 @@ export function MealTemplateManager() {
         )}
       </Card>
 
+      {isFormOpen ? (
       <Card className={styles.card}>
-        <h3 className={styles.sectionTitle}>
-          {editingTemplateId ? "Edit template" : "New template"}
-        </h3>
+        <CardHeader title={editingTemplateId ? "Edit template" : "New template"} />
         <form className={styles.form} onSubmit={(event) => void saveTemplate(event)}>
           <Input
             label="Template name"
@@ -167,18 +176,13 @@ export function MealTemplateManager() {
             <Button type="submit" disabled={isSaving}>
               {isSaving ? "Saving..." : editingTemplateId ? "Save changes" : "Create template"}
             </Button>
-            <Button
-              variant="secondary"
-              onClick={() => {
-                setEditingTemplateId(null);
-                setDraft(EMPTY_DRAFT);
-              }}
-            >
-              Clear
+            <Button variant="secondary" onClick={closeForm}>
+              Cancel
             </Button>
           </div>
         </form>
       </Card>
+      ) : null}
 
       <ConfirmDialog
         open={Boolean(templateToDelete)}

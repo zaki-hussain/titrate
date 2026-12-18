@@ -365,7 +365,7 @@ export function DigitSpanTest({ paused, onComplete }: DigitSpanTestProps) {
     return (
       <div className={styles.root}>
         <div className={styles.results}>
-          <h3 className={styles.resultsTitle}>Digit Span Results</h3>
+          <h3 className={styles.resultsTitle}>Results</h3>
           {completedModeResults.length > 0 ? (
             <div className={styles.modeResults}>
               {completedModeResults.map((result) => (

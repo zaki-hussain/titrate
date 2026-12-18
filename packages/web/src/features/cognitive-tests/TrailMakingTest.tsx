@@ -411,7 +411,7 @@ export function TrailMakingTest({ paused, onComplete }: TrailMakingTestProps) {
     return (
       <div className={styles.root}>
         <div className={styles.resultsBlock}>
-          <h3 className={styles.resultsTitle}>Trail Making Results</h3>
+          <h3 className={styles.resultsTitle}>Results</h3>
           {sortedResults.length === 0 ? (
             <p className={styles.hint}>No scored parts completed yet.</p>
           ) : (

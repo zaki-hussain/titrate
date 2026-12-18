@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { Card, Input, PageHeader, Select } from "@/components/ui";
+import { Card, CardHeader, Input, PageHeader, Select } from "@/components/ui";
 import { useEntries, useGlobalUnits, useProfile, useSetting } from "@/db/hooks";
 import { setProfileField, setSetting } from "@/db/operations";
 import {
@@ -33,7 +33,7 @@ export function ProfilePage() {
       <PageHeader title="Profile" backTo="/settings" backLabel="Settings" />
 
       <Card className={styles.card}>
-        <h3 className={styles.sectionTitle}>Personal</h3>
+        <CardHeader title="Personal" />
         <div className={styles.formFields}>
           <Input
             label="Date of birth"
@@ -51,7 +51,7 @@ export function ProfilePage() {
       </Card>
 
       <Card className={styles.card}>
-        <h3 className={styles.sectionTitle}>Meal targets</h3>
+        <CardHeader title="Meal targets" />
         
         <div className={styles.targetsGrid}>
           <Input
@@ -116,7 +116,7 @@ export function ProfilePage() {
       </Card>
 
       <Card className={styles.card}>
-        <h3 className={styles.sectionTitle}>Latest measurements</h3>
+        <CardHeader title="Latest measurements" />
         <dl className={styles.measurementList}>
           <Link className={styles.measurementRowLink} to="/log?type=weight">
             <div className={styles.measurementRow}>

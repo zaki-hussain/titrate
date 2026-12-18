@@ -51,13 +51,15 @@ export function MealForm() {
 
   const selectedTemplate = templates.find((template) => template.id === templateId);
 
-  const handleUseTemplate = () => {
-    if (!selectedTemplate) {
+  const handleTemplateChange = (nextId: string) => {
+    setTemplateId(nextId);
+    const template = templates.find((item) => item.id === nextId);
+    if (!template) {
       return;
     }
 
-    setName(selectedTemplate.name);
-    setNutritionValues(buildNutritionValuesFromTemplate(selectedTemplate));
+    setName(template.name);
+    setNutritionValues(buildNutritionValuesFromTemplate(template));
   };
 
   const [moreNutrition, setMoreNutrition] = useState(false);
@@ -114,18 +116,10 @@ export function MealForm() {
         label="Template"
         hint="optional"
         value={templateId}
-        onChange={setTemplateId}
+        onChange={handleTemplateChange}
         options={templateOptions}
         placeholder="Select template"
       />
-
-      <Button
-        variant="secondary"
-        onClick={handleUseTemplate}
-        disabled={!selectedTemplate || isSaving}
-      >
-        Use template
-      </Button>
 
       <Input
         label="Meal name"
