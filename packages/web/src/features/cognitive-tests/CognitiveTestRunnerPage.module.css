@@ -32,9 +32,9 @@
 }
 
 .queuePosition {
-  font-size: var(--font-size-xs);
+  font-size: var(--font-size-sm);
   font-variant-numeric: tabular-nums;
-  color: var(--color-text-muted);
+  color: var(--color-text-secondary);
 }
 
 /* Balances the back button so the title stays centred. */

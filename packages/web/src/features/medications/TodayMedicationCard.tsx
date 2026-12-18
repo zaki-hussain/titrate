@@ -118,12 +118,12 @@ export function TodayMedicationCard() {
   const scheduleMeta = (() => {
     if (!plan || plan.slots.length === 0) {
       const count = todayDoses.length;
-      return `${count} ${count === 1 ? "dose" : "doses"} today · as needed`;
+      return `${count} ${count === 1 ? "dose" : "doses"} today, as needed`;
     }
-    const base = `${plan.takenCount} of ${plan.slots.length} today · ${describeSchedule(
+    const base = `${plan.takenCount} of ${plan.slots.length} today at ${describeSchedule(
       regimen?.scheduleTimes ?? [],
     )}`;
-    return plan.extraCount > 0 ? `${base} · +${plan.extraCount} extra` : base;
+    return plan.extraCount > 0 ? `${base}, plus ${plan.extraCount} extra` : base;
   })();
 
   // A 1140px-wide plot needs more than 132px of height to read as a curve.

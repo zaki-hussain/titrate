@@ -98,8 +98,8 @@
 }
 
 .measurementMeta {
-  color: var(--color-text-muted);
-  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
   line-height: var(--line-height-normal);
   text-align: right;
 }

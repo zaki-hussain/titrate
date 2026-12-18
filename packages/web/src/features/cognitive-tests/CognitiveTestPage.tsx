@@ -54,7 +54,7 @@ export function CognitiveTestPage() {
       <Card padding="lg" className={styles.batteryCard}>
         <CardHeader
           title="Daily check"
-          meta="Reaction time · 3 min"
+          meta="Reaction time, 3 min"
           action={<Badge tone="accent">Recommended</Badge>}
         />
         <Button
@@ -81,9 +81,7 @@ export function CognitiveTestPage() {
                     {card.title}
                     <CadenceBadge cadence={card.cadence} />
                   </span>
-                  <span className={styles.testMeasures}>
-                    {card.measures} · {card.durationLabel}
-                  </span>
+                  <span className={styles.testMeasures}>{card.durationLabel}</span>
                 </div>
                 <Button
                   variant="secondary"
@@ -102,11 +100,16 @@ export function CognitiveTestPage() {
                     lowerIsBetter={card.lowerIsBetter}
                   />
                 ) : null}
-                <span className={styles.testLast}>
-                  {card.lastLine && card.lastAt !== undefined
-                    ? `${card.lastLine} · ${formatRelative(card.lastAt, now)}`
-                    : "Not run yet"}
-                </span>
+                {card.lastLine && card.lastAt !== undefined ? (
+                  <span className={styles.testLast}>
+                    {card.lastLine}
+                    <span className={styles.testWhen}>
+                      {formatRelative(card.lastAt, now)}
+                    </span>
+                  </span>
+                ) : (
+                  <span className={styles.testLast}>Not run yet</span>
+                )}
               </div>
             </Card>
           ))}

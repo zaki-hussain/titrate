@@ -16,9 +16,9 @@
 }
 
 .listTitle {
-  font-size: var(--font-size-xs);
+  font-size: var(--font-size-sm);
   font-weight: var(--font-weight-medium);
-  color: var(--color-text-muted);
+  color: var(--color-text-secondary);
 }
 
 .list {
@@ -108,4 +108,9 @@
 
 .batteryAction {
   max-width: 22rem;
+}
+
+.testWhen {
+  margin-left: var(--space-2);
+  color: var(--color-text-muted);
 }

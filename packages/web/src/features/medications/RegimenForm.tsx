@@ -308,8 +308,8 @@ function buildDrugGroups(drugs: Drug[]): SelectOptionGroup[] {
         .sort((left, right) => left.name.localeCompare(right.name))
         .map((drug) => ({
           value: drug.id,
-          label: `${drug.name} · ${formatReleaseTypeShort(drug.releaseType)}${
-            drug.isCustom ? " · custom" : ""
+          label: `${drug.name} (${formatReleaseTypeShort(drug.releaseType)})${
+            drug.isCustom ? " — custom" : ""
           }`,
         })),
     }));

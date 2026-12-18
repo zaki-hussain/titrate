@@ -128,7 +128,7 @@ export function DashboardPage() {
               value={bmi === undefined ? "—" : formatNumber(bmi, 1)}
               meta={
                 bmi === undefined
-                  ? "needs weight + height"
+                  ? ""
                   : formatHeight(vitals.height, units.heightUnit)
               }
             />
@@ -235,7 +235,10 @@ function LatestTestSummary({ entry, now }: { entry: Entry; now: number }) {
       </StatGrid>
       <p className={styles.testMeta}>
         <Brain size={13} aria-hidden="true" />
-        {summary.title} · {formatRelative(entry.occurredAt, now)}
+        {summary.title}
+        <span className={styles.entryWhen}>
+          {formatRelative(entry.occurredAt, now)}
+        </span>
       </p>
     </>
   );
@@ -244,7 +247,7 @@ function LatestTestSummary({ entry, now }: { entry: Entry; now: number }) {
 /* ---- Formatting helpers --------------------------------------------- */
 
 function relativeOrDash(entry: Entry | undefined, now: number): string {
-  return entry ? formatRelative(entry.occurredAt, now) : "not recorded";
+  return entry ? formatRelative(entry.occurredAt, now) : "";
 }
 
 function formatBloodPressure(entry: Entry | undefined): string {

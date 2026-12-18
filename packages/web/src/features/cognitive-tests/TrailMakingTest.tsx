@@ -455,7 +455,7 @@ export function TrailMakingTest({ paused, onComplete }: TrailMakingTestProps) {
 
       <div className={styles.statsRow}>
         <span>
-          {isPractice ? "Practice" : "Test"} · Part {roundPart}
+          {isPractice ? "Practice" : "Test"} — part {roundPart}
         </span>
         <span>
           Target {displayTarget}/{labels.length}

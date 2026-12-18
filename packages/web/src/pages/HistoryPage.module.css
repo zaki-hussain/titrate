@@ -60,9 +60,9 @@
   z-index: 5;
   padding: var(--space-2) 0;
   background-color: var(--color-bg-primary);
-  font-size: var(--font-size-xs);
+  font-size: var(--font-size-sm);
   font-weight: var(--font-weight-semibold);
-  color: var(--color-text-muted);
+  color: var(--color-text-secondary);
 }
 
 .groupEntries {

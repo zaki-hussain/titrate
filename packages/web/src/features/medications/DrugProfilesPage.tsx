@@ -73,9 +73,13 @@ export function DrugProfilesPage() {
                   <div className={styles.rowText}>
                     <span className={styles.name}>{drug.name}</span>
                     <span className={styles.meta}>
-                      {formatMoleculeLabel(drug.molecule)} ·{" "}
-                      {formatReleaseTypeShort(drug.releaseType)} · half-life{" "}
-                      {drug.tHalfHr} h · {usageCounts.get(drug.id) ?? 0} doses
+                      {formatMoleculeLabel(drug.molecule)}
+                      {", "}
+                      {formatReleaseTypeShort(drug.releaseType)}
+                      {", half-life "}
+                      {drug.tHalfHr} h
+                      {", "}
+                      {usageCounts.get(drug.id) ?? 0} doses
                     </span>
                   </div>
                   <IconButton
@@ -103,7 +107,7 @@ export function DrugProfilesPage() {
                     <Badge>{formatReleaseTypeShort(drug.releaseType)}</Badge>
                   </span>
                   <span className={styles.meta}>
-                    Half-life {drug.tHalfHr} h · {drug.availableDoses.join(", ")} mg
+                    Half-life {drug.tHalfHr} h, doses {drug.availableDoses.join(", ")} mg
                   </span>
                   {drug.notes ? (
                     <span className={styles.notes}>{drug.notes}</span>

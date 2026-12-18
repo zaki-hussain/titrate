@@ -189,7 +189,7 @@ function describeEntry(
 
 function joinParts(parts: Array<string | undefined>): string | undefined {
   const present = parts.filter((part): part is string => Boolean(part));
-  return present.length > 0 ? present.join(" · ") : undefined;
+  return present.length > 0 ? present.join(", ") : undefined;
 }
 
 function asString(value: unknown): string | undefined {

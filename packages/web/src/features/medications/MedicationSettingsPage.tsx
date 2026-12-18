@@ -207,8 +207,10 @@ export function MedicationSettingsPage() {
                       </button>
                     </div>
                     <p className={styles.timelineMeta}>
-                      {formatDate(regimen.startedAt)} – {formatDate(endedAt)} ·{" "}
-                      {formatDuration(endedAt - regimen.startedAt)} ·{" "}
+                      {formatDate(regimen.startedAt)} – {formatDate(endedAt)}
+                      {", "}
+                      {formatDuration(endedAt - regimen.startedAt)}
+                      {", "}
                       {formatDoseCount(doseCounts.get(regimen.id) ?? 0)}
                     </p>
                     {regimen.notes ? (

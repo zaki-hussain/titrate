@@ -9,20 +9,19 @@
 }
 
 .md {
-  padding: var(--space-5) var(--space-4);
+  padding: var(--space-3) var(--space-4);
 }
 
 .sm {
-  padding: var(--space-4) var(--space-3);
+  padding: var(--space-2) var(--space-3);
 }
 
 .icon {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: var(--space-12);
-  height: var(--space-12);
-  margin-bottom: var(--space-1);
+  width: var(--space-10);
+  height: var(--space-10);
   border-radius: var(--radius-full);
   background-color: var(--color-bg-tertiary);
   color: var(--color-text-muted);
@@ -42,7 +41,7 @@
 .description {
   max-width: 28rem;
   font-size: var(--font-size-sm);
-  color: var(--color-text-muted);
+  color: var(--color-text-secondary);
 }
 
 .action {

@@ -8,9 +8,9 @@ export interface ResultMetric {
 }
 
 export interface CognitiveResultSummary {
-  /** e.g. "N-back · 2-back". */
+  /** e.g. "N-back, 2-back". */
   title: string;
-  /** One line for dense lists, e.g. "d′ 2.1 · 85% accurate". */
+  /** One line for dense lists, e.g. "d′ 2.1, 85% accurate". */
   line: string;
   /** Headline figures, most important first. */
   metrics: ResultMetric[];
@@ -72,8 +72,8 @@ export function summariseCognitiveResult(
     }
 
     return {
-      title: `Reaction time · ${data.mode === "simple" ? "Simple" : "Choice"}`,
-      line: `${round(data.medianRtMs, 0)} ms · ${lapses} ${
+      title: `Reaction time, ${data.mode === "simple" ? "simple" : "choice"}`,
+      line: `${round(data.medianRtMs, 0)} ms, ${lapses} ${
         lapses === 1 ? "lapse" : "lapses"
       }`,
       metrics,
@@ -85,8 +85,8 @@ export function summariseCognitiveResult(
   if (data.testType === "n_back") {
     const accuracyPercent = round(data.accuracy * 100, 0);
     return {
-      title: `N-back · ${data.nLevel}-back`,
-      line: `d′ ${round(data.dPrime, 2)} · ${accuracyPercent}% accurate`,
+      title: `N-back, ${data.nLevel}-back`,
+      line: `d′ ${round(data.dPrime, 2)}, ${accuracyPercent}% accurate`,
       metrics: [
         { label: "d′", value: round(data.dPrime, 2) },
         { label: "Accuracy", value: accuracyPercent, unit: "%" },
@@ -100,8 +100,8 @@ export function summariseCognitiveResult(
 
   if (data.testType === "digit_span") {
     return {
-      title: `Digit span · ${data.mode === "forward" ? "Forward" : "Backward"}`,
-      line: `Max span ${data.maxSpan} · ${data.totalCorrectTrials}/${data.totalTrials} correct`,
+      title: `Digit span, ${data.mode === "forward" ? "forward" : "backward"}`,
+      line: `Max span ${data.maxSpan}, ${data.totalCorrectTrials}/${data.totalTrials} correct`,
       metrics: [
         { label: "Max span", value: String(data.maxSpan) },
         {
@@ -116,8 +116,8 @@ export function summariseCognitiveResult(
 
   const seconds = data.completionTimeMs / 1000;
   return {
-    title: `Trail making · Part ${data.part}`,
-    line: `${round(seconds, 1)}s · ${data.errorCount} ${
+    title: `Trail making, part ${data.part}`,
+    line: `${round(seconds, 1)}s, ${data.errorCount} ${
       data.errorCount === 1 ? "error" : "errors"
     }`,
     metrics: [

@@ -46,7 +46,7 @@ export async function saveCognitiveTestResult(
   });
 }
 
-/** Short device label, e.g. "iPhone · Safari". Undefined when unavailable. */
+/** Short device label, e.g. "iPhone, Safari". Undefined when unavailable. */
 export function describePlatform(): string | undefined {
   if (typeof navigator === "undefined") {
     return undefined;
@@ -81,7 +81,7 @@ export function describePlatform(): string | undefined {
               ? "Safari"
               : "Unknown browser";
 
-  return `${device} · ${browser}`;
+  return `${device}, ${browser}`;
 }
 
 /** Minutes since the most recent dose, or undefined if none in the last day. */

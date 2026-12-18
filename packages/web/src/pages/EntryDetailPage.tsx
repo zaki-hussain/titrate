@@ -486,7 +486,7 @@ export function EntryDetailPage() {
       <ConfirmDialog
         open={showDeleteModal}
         title="Delete this entry?"
-        description={buildDeleteSummary(entry)}
+        description={`${buildDeleteSummary(entry)}. This cannot be undone.`}
         confirmLabel={isDeleting ? "Deleting..." : "Delete"}
         onCancel={() => setShowDeleteModal(false)}
         onConfirm={() => void confirmDelete()}
