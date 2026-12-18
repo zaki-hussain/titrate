@@ -9,7 +9,7 @@ export default defineConfig({
       registerType: "autoUpdate",
       injectRegister: "auto",
       manifest: false,
-      includeAssets: ["manifest.json"],
+      includeAssets: ["manifest.json", "favicon.svg", "favicon-32.png"],
       workbox: {
         navigateFallback: "index.html",
         navigateFallbackDenylist: [/^\/api\//],

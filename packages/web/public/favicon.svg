@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="Titrate">
+  <!--
+    The mark beside the app's name in the sidebar, at tab size: a rounded
+    square carrying the accent gradient. Corner radius keeps the 6:18 ratio
+    the sidebar uses, and the angle matches its 140deg gradient.
+  -->
+  <defs>
+    <linearGradient id="t" x1="0" y1="0" x2="0.64" y2="0.77">
+      <stop offset="0" stop-color="#3d6fd4"/>
+      <stop offset="1" stop-color="#4d7de0"/>
+    </linearGradient>
+  </defs>
+  <rect width="32" height="32" rx="10.5" fill="url(#t)"/>
+</svg>
