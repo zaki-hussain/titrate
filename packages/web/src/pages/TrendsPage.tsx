@@ -868,7 +868,7 @@ function TrailMakingTrendCharts({
   const baselineRatio = baselineWindow(ratioData);
   return (
     <div className={styles.chartStack}>
-      <div className={styles.customChartWrap} aria-label="Trail Making part trend chart">
+      <div className={styles.customChartWrap} aria-label="Trail making part trend chart">
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={partData}>
             <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" />
@@ -918,7 +918,7 @@ function TrailMakingTrendCharts({
           </ComposedChart>
         </ResponsiveContainer>
       </div>
-      <div className={styles.customChartWrap} aria-label="Trail Making B/A ratio chart">
+      <div className={styles.customChartWrap} aria-label="Trail making B/A ratio chart">
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={ratioData}>
             <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" />

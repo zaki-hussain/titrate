@@ -31,6 +31,26 @@ export const NUTRITION_FIELD_DEFINITIONS: NutritionFieldDefinition[] = [
 
 export const NUTRITION_FIELDS = NUTRITION_FIELD_DEFINITIONS;
 
+/**
+ * The four the dashboard tracks against targets. Everything else is on the
+ * packet but rarely typed in, so it sits behind a disclosure rather than
+ * making every meal an eight-field form.
+ */
+const PRIMARY_KEYS: NutritionFieldKey[] = [
+  "calories",
+  "protein",
+  "carbohydrates",
+  "fat",
+];
+
+export const PRIMARY_NUTRITION_FIELDS = PRIMARY_KEYS.map(
+  (key) => NUTRITION_FIELD_DEFINITIONS.find((field) => field.key === key)!,
+);
+
+export const SECONDARY_NUTRITION_FIELDS = NUTRITION_FIELD_DEFINITIONS.filter(
+  (field) => !PRIMARY_KEYS.includes(field.key),
+);
+
 export type NutritionValues = Record<NutritionFieldKey, string>;
 
 export function buildNutritionValuesFromTemplate(

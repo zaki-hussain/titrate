@@ -58,15 +58,20 @@
   --font-mono:
     "SF Mono", "Fira Code", "Fira Mono", ui-monospace, Menlo, monospace;
 
-  --font-size-xs: 0.75rem;
-  --font-size-sm: 0.8125rem;
-  --font-size-base: 0.9375rem;
-  --font-size-md: 1rem;
-  --font-size-lg: 1.125rem;
-  --font-size-xl: 1.3125rem;
-  --font-size-2xl: 1.625rem;
-  --font-size-3xl: 2rem;
-  --font-size-display: 2.75rem;
+  /*
+   * Six steps with a clear gap between each. The old scale had 13px doing the
+   * work of body text and three sizes within 3px of each other, which reads as
+   * small and flat rather than as a hierarchy.
+   */
+  --font-size-xs: 0.75rem;    /* 12px — chip and axis labels only */
+  --font-size-sm: 0.875rem;   /* 14px — secondary and meta text */
+  --font-size-base: 1rem;     /* 16px — body */
+  --font-size-md: 1.125rem;   /* 18px — emphasis, card titles */
+  --font-size-lg: 1.375rem;   /* 22px — section titles */
+  --font-size-xl: 1.75rem;    /* 28px — page titles */
+  --font-size-2xl: 2.25rem;   /* 36px */
+  --font-size-3xl: 2.75rem;
+  --font-size-display: 3.5rem;
 
   --font-weight-normal: 400;
   --font-weight-medium: 500;
@@ -154,12 +159,12 @@
   --color-accent-muted: rgba(47, 95, 184, 0.12);
   --color-accent-subtle: rgba(47, 95, 184, 0.06);
 
-  --color-danger: #b84a4a;
-  --color-danger-hover: #a13f3f;
+  --color-danger: #a63f3f;
+  --color-danger-hover: #8f3636;
   --color-danger-muted: rgba(184, 74, 74, 0.12);
-  --color-success: #3d8a52;
+  --color-success: #2f6b40;
   --color-success-muted: rgba(61, 138, 82, 0.12);
-  --color-warning: #9a7527;
+  --color-warning: #7d5e1c;
   --color-warning-muted: rgba(154, 117, 39, 0.14);
 
   --color-border: #dfe3e9;

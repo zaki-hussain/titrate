@@ -134,7 +134,7 @@ export function CognitiveTestRunnerPage() {
           <ArrowLeft size={20} aria-hidden="true" />
         </IconButton>
         <div className={styles.headerTitle}>
-          <span className={styles.title}>{definition.title}</span>
+          <h1 className={styles.title}>{definition.title}</h1>
           {queue.length > 1 ? (
             <span className={styles.queuePosition}>
               {queueIndex + 1} of {queue.length}

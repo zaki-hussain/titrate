@@ -228,7 +228,7 @@ export function PkCurveChart({
 
 const AXIS_TICK = {
   fill: "var(--color-text-muted)",
-  fontSize: 11,
+  fontSize: 12,
 };
 
 const TOOLTIP_STYLE = {
@@ -236,7 +236,7 @@ const TOOLTIP_STYLE = {
   border: "1px solid var(--color-border)",
   borderRadius: "var(--radius-md)",
   boxShadow: "var(--shadow-md)",
-  fontSize: "0.8125rem",
+  fontSize: "0.875rem",
   padding: "6px 10px",
 };
 

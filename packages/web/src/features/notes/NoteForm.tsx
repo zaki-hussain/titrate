@@ -1,7 +1,6 @@
 import { useMemo, useState, type FormEvent, type KeyboardEvent } from "react";
 import { useNavigate } from "react-router-dom";
-import { Button } from "@/components/ui";
-import { Input } from "@/components/ui";
+import { Button, Input } from "@/components/ui";
 import { createEntry } from "@/db/operations";
 import styles from "@/features/notes/NoteForm.module.css";
 
@@ -138,7 +137,7 @@ export function NoteForm() {
             value={tagInput}
             onChange={(event) => setTagInput(event.target.value)}
             onKeyDown={handleTagInputKeyDown}
-            placeholder="Type a tag and press Enter"
+            placeholder="Type a tag, then press enter"
           />
           <Button
             variant="secondary"
@@ -186,10 +185,9 @@ export function NoteForm() {
         }}
         error={errors.occurredAt}
       />
-      <p className={styles.helperText}>Defaults to now. You can edit if logging later.</p>
 
       <Button type="submit" fullWidth disabled={isSaving}>
-        {isSaving ? "Saving..." : "Save Note"}
+        {isSaving ? "Saving..." : "Save note"}
       </Button>
     </form>
   );

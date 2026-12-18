@@ -11,6 +11,8 @@ interface PageHeaderProps {
   action?: ReactNode;
   /** Shows a back link above the title. */
   backTo?: string;
+  /** Use instead of backTo when the way back is history, not a fixed route. */
+  onBack?: () => void;
   backLabel?: string;
   className?: string;
 }
@@ -20,12 +22,13 @@ export function PageHeader({
   meta,
   action,
   backTo,
+  onBack,
   backLabel = "Back",
   className,
 }: PageHeaderProps) {
   return (
     <header
-      className={[styles.header, backTo ? undefined : styles.topLevel, className]
+      className={[styles.header, backTo || onBack ? undefined : styles.topLevel, className]
         .filter(Boolean)
         .join(" ")}
     >
@@ -34,10 +37,15 @@ export function PageHeader({
           <ArrowLeft size={16} aria-hidden="true" />
           <span>{backLabel}</span>
         </Link>
+      ) : onBack ? (
+        <button type="button" className={styles.back} onClick={onBack}>
+          <ArrowLeft size={16} aria-hidden="true" />
+          <span>{backLabel}</span>
+        </button>
       ) : null}
       <div className={styles.titleRow}>
         <div className={styles.titleBlock}>
-          <h2 className={styles.title}>{title}</h2>
+          <h1 className={styles.title}>{title}</h1>
           {meta ? <p className={styles.meta}>{meta}</p> : null}
         </div>
         {action ? <div className={styles.action}>{action}</div> : null}

@@ -1,8 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
-import { Button } from "@/components/ui";
-import { Input } from "@/components/ui";
-import { Select, type SelectOption } from "@/components/ui";
+import { Button, Input, Select, Textarea, type SelectOption } from "@/components/ui";
 import { useMeasurementSources } from "@/db/hooks";
 import { createEntry } from "@/db/operations";
 import type { BloodPressureArm, BloodPressurePosition } from "@/types/metrics";
@@ -142,7 +140,8 @@ export function BloodPressureForm() {
       />
 
       <Select
-        label="Arm (optional)"
+        label="Arm"
+        hint="optional"
         value={arm}
         onChange={setArm}
         options={ARM_OPTIONS}
@@ -150,7 +149,8 @@ export function BloodPressureForm() {
       />
 
       <Select
-        label="Position (optional)"
+        label="Position"
+        hint="optional"
         value={position}
         onChange={setPosition}
         options={POSITION_OPTIONS}
@@ -167,10 +167,10 @@ export function BloodPressureForm() {
         }}
         error={errors.occurredAt}
       />
-      <p className={styles.helperText}>Defaults to now. You can edit if logging later.</p>
 
       <Input
-        label="Source (optional)"
+        label="Source"
+        hint="optional"
         value={source}
         onChange={setSource}
         placeholder="Cuff or device"
@@ -178,21 +178,15 @@ export function BloodPressureForm() {
         autoComplete="off"
       />
 
-      <div className={styles.notesField}>
-        <label className={styles.notesLabel} htmlFor="blood-pressure-notes">
-          Notes (optional)
-        </label>
-        <textarea
-          id="blood-pressure-notes"
-          className={styles.notesInput}
-          value={notes}
-          onChange={(event) => setNotes(event.target.value)}
-          rows={3}
-        />
-      </div>
+      <Textarea
+        label="Notes"
+        hint="optional"
+        value={notes}
+        onChange={setNotes}
+      />
 
       <Button type="submit" fullWidth disabled={isSaving}>
-        {isSaving ? "Saving..." : "Save Entry"}
+        {isSaving ? "Saving..." : "Save entry"}
       </Button>
     </form>
   );

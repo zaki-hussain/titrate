@@ -1,10 +1,7 @@
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
-import { Button } from "@/components/ui";
-import { ConfirmDialog } from "@/components/ui";
-import { Input } from "@/components/ui";
-import { Select } from "@/components/ui";
+import { Button, ConfirmDialog, Input, PageHeader, Select } from "@/components/ui";
 import { useEntry, useGlobalUnits, useMeasurementSources } from "@/db/hooks";
 import {
   createEntry,
@@ -23,6 +20,7 @@ import {
 import type {
   BloodPressureArm,
   BloodPressurePosition,
+  Entry,
   HeightSource,
   MedicationDoseUnit,
 } from "@/types/metrics";
@@ -105,6 +103,17 @@ type EditState =
   | { kind: "weight"; value: WeightEditState }
   | { kind: "height"; value: HeightEditState }
   | { kind: "note"; value: NoteEditState };
+
+const ENTRY_TYPE_LABEL: Record<Entry["type"], string> = {
+  medication: "Dose",
+  "blood-pressure": "Blood pressure",
+  "heart-rate": "Heart rate",
+  weight: "Weight",
+  height: "Height",
+  meal: "Meal",
+  note: "Note",
+  "cognitive-test": "Cognitive test",
+};
 
 export function EntryDetailPage() {
   const navigate = useNavigate();
@@ -436,14 +445,11 @@ export function EntryDetailPage() {
 
   return (
     <section className={styles.page}>
-      <button type="button" className={styles.backButton} onClick={() => navigate(-1)}>
-        <ArrowLeft size={18} aria-hidden="true" />
-        <span>Back</span>
-      </button>
-
-      <header className={styles.header}>
-        <h2 className={styles.title}>Entry Detail</h2>
-      </header>
+      <PageHeader
+        title={ENTRY_TYPE_LABEL[entry.type]}
+        meta={formatDateTime(entry.occurredAt)}
+        onBack={() => navigate(-1)}
+      />
 
       {!isEditing ? (
         <div className={styles.readOnly}>
@@ -589,7 +595,7 @@ function renderReadOnlyFields(entry: {
     const record = entry.data;
     const rows = [
       [
-        "Heart Rate",
+        "Heart rate",
         getDisplayValue(record.bpm)
           ? `${getDisplayValue(record.bpm)} bpm`
           : "—",
@@ -796,7 +802,8 @@ function BloodPressureEditFields({
         step={1}
       />
       <Input
-        label="Source (optional)"
+        label="Source"
+        hint="optional"
         value={value.source}
         onChange={(next) => onChange({ ...value, source: next })}
         placeholder="Cuff or device"
@@ -858,7 +865,7 @@ function HeartRateEditFields({
   return (
     <div className={styles.formFields}>
       <Input
-        label="Heart Rate"
+        label="Heart rate"
         type="number"
         value={value.bpm}
         onChange={(next) => onChange({ ...value, bpm: next })}
@@ -866,7 +873,8 @@ function HeartRateEditFields({
         step={1}
       />
       <Input
-        label="Source (optional)"
+        label="Source"
+        hint="optional"
         value={value.source}
         onChange={(next) => onChange({ ...value, source: next })}
         placeholder="Device or method"
@@ -913,7 +921,8 @@ function WeightEditFields({ value, onChange, suggestions }: WeightEditFieldsProp
         step={0.01}
       />
       <Input
-        label="Source (optional)"
+        label="Source"
+        hint="optional"
         value={value.source}
         onChange={(next) => onChange({ ...value, source: next })}
         placeholder="Scale or device"

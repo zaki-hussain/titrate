@@ -10,28 +10,6 @@
   line-height: var(--line-height-normal);
 }
 
-.nutritionSection {
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background-color: var(--color-bg-secondary);
-}
-
-.nutritionToggle {
-  width: 100%;
-  min-height: var(--size-touch-target);
-  border: none;
-  background-color: transparent;
-  color: var(--color-text-primary);
-  font-size: var(--font-size-base);
-  font-weight: var(--font-weight-medium);
-  line-height: var(--line-height-normal);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--space-3) var(--space-4);
-  cursor: pointer;
-}
-
 .nutritionToggle:focus-visible {
   outline: var(--focus-ring-width) solid var(--color-accent);
   outline-offset: calc(var(--focus-ring-offset) * -1);
@@ -64,30 +42,6 @@
   color: var(--color-text-primary);
   font-size: var(--font-size-base);
   line-height: var(--line-height-normal);
-}
-
-.notesField {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.notesLabel {
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-sm);
-  line-height: var(--line-height-normal);
-}
-
-.notesInput {
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background-color: var(--color-bg-tertiary);
-  color: var(--color-text-primary);
-  padding: var(--space-3);
-  font-size: var(--font-size-base);
-  line-height: var(--line-height-normal);
-  resize: vertical;
-  min-height: calc(var(--size-touch-target) * 2);
 }
 
 .notesInput:focus-visible {

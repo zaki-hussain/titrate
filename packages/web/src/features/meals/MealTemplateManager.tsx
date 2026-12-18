@@ -1,10 +1,7 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { ArrowLeft } from "lucide-react";
 import { Link } from "react-router-dom";
-import { Button } from "@/components/ui";
-import { Card } from "@/components/ui";
-import { ConfirmDialog } from "@/components/ui";
-import { Input } from "@/components/ui";
+import { Button, Card, ConfirmDialog, Input } from "@/components/ui";
 import { useMealTemplates } from "@/db/hooks";
 import {
   createMealTemplate,

@@ -8,7 +8,7 @@ import {
   CardHeader,
   PageHeader,
 } from "@/components/ui";
-import { useActiveRegimen, useEntries } from "@/db/hooks";
+import { useEntries } from "@/db/hooks";
 import { summariseCognitiveResult } from "./results";
 import {
   DAILY_BATTERY,
@@ -36,7 +36,6 @@ export function CognitiveTestPage() {
   const navigate = useNavigate();
   const now = useNow(60_000);
   const entries = useEntries("cognitive-test");
-  const regimen = useActiveRegimen();
 
   const cards = useMemo(() => buildCards(entries), [entries]);
 
@@ -59,9 +58,7 @@ export function CognitiveTestPage() {
           action={<Badge tone="accent">Recommended</Badge>}
         />
         <p className={styles.batteryText}>
-          {regimen
-            ? "Responds most to a dose change, least to practice. Run it at the same point after a dose each time."
-            : "Responds most to a dose change, least to practice. Set up your medication to track dose timing."}
+          Run it at the same point after each dose.
         </p>
         <Button
           size="lg"

@@ -166,7 +166,7 @@ export function TodayMedicationCard() {
         <EmptyState
           icon={<Pill size={22} aria-hidden="true" />}
           title="No medication set"
-          description="Choose what you're taking to log doses in one tap."
+          
           action={
             <ButtonLink to="/settings/medications">Set up medication</ButtonLink>
           }
@@ -181,7 +181,7 @@ export function TodayMedicationCard() {
         <EmptyState
           icon={<Pill size={22} aria-hidden="true" />}
           title="Not currently taking anything"
-          description="Start a new course when you're ready."
+          
           action={
             <ButtonLink to="/settings/medications">Manage medication</ButtonLink>
           }

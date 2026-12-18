@@ -167,7 +167,7 @@ export function MedicationSettingsPage() {
                 ? "No medication set up"
                 : "Not taking anything right now"
             }
-            description="Set the drug and dose to enable one-tap dose logging."
+            
             action={
               <Button onClick={() => setDialog({ kind: "add" })}>
                 Add medication
@@ -273,7 +273,7 @@ export function MedicationSettingsPage() {
       <ConfirmDialog
         open={dialog?.kind === "stop"}
         title="Stop taking this?"
-        description="The course is closed today and kept in your history. Logged doses are not affected."
+        description="Logged doses are kept."
         confirmLabel="Stop"
         onCancel={() => setDialog(null)}
         onConfirm={() => {

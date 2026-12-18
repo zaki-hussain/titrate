@@ -84,7 +84,7 @@ export function AppLayout({ children }: AppLayoutProps) {
       </aside>
 
       <header className={styles.mobileHeader}>
-        <h1 className={styles.mobileTitle}>{currentTitle}</h1>
+        <p className={styles.mobileTitle}>{currentTitle}</p>
         <NavLink
           to="/settings"
           className={({ isActive }) =>

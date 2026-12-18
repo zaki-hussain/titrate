@@ -1,7 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
-import { Button } from "@/components/ui";
-import { Input } from "@/components/ui";
+import { Button, Input, Textarea } from "@/components/ui";
 import { useMeasurementSources, useSetting } from "@/db/hooks";
 import { createEntry } from "@/db/operations";
 import type { WeightUnit } from "@/types/metrics";
@@ -92,10 +91,10 @@ export function WeightForm() {
         }}
         error={errors.occurredAt}
       />
-      <p className={styles.helperText}>Defaults to now. You can edit if logging later.</p>
 
       <Input
-        label="Source (optional)"
+        label="Source"
+        hint="optional"
         value={source}
         onChange={setSource}
         placeholder="Scale or device"
@@ -103,21 +102,15 @@ export function WeightForm() {
         autoComplete="off"
       />
 
-      <div className={styles.notesField}>
-        <label className={styles.notesLabel} htmlFor="weight-notes">
-          Notes (optional)
-        </label>
-        <textarea
-          id="weight-notes"
-          className={styles.notesInput}
-          value={notes}
-          onChange={(event) => setNotes(event.target.value)}
-          rows={3}
-        />
-      </div>
+      <Textarea
+        label="Notes"
+        hint="optional"
+        value={notes}
+        onChange={setNotes}
+      />
 
       <Button type="submit" fullWidth disabled={isSaving}>
-        {isSaving ? "Saving..." : "Save Entry"}
+        {isSaving ? "Saving..." : "Save entry"}
       </Button>
     </form>
   );

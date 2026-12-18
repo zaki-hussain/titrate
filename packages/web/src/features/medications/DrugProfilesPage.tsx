@@ -47,7 +47,7 @@ export function DrugProfilesPage() {
     <div className={styles.page}>
       <PageHeader
         title="Drug profiles"
-        meta="Absorption models used to predict levels"
+        
         backTo="/settings/medications"
         backLabel="Medication"
         action={

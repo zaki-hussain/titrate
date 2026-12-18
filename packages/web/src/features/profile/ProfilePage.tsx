@@ -1,8 +1,6 @@
 import { ArrowLeft } from "lucide-react";
 import { Link } from "react-router-dom";
-import { Card } from "@/components/ui";
-import { Input } from "@/components/ui";
-import { Select } from "@/components/ui";
+import { Card, Input, Select } from "@/components/ui";
 import { useEntries, useGlobalUnits, useProfile, useSetting } from "@/db/hooks";
 import { setProfileField, setSetting } from "@/db/operations";
 import {
@@ -60,7 +58,7 @@ export function ProfilePage() {
 
       <Card className={styles.card}>
         <h3 className={styles.sectionTitle}>Meal targets</h3>
-        <p className={styles.sectionHelper}>Used for dashboard nutrition progress only.</p>
+        
         <div className={styles.targetsGrid}>
           <Input
             label="Daily calories (kcal)"
