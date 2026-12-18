@@ -8,7 +8,6 @@ import {
   useTestStateMachine,
   useVisibilityGuard,
 } from "./testUtils";
-import { CountdownOverlay } from "./CountdownOverlay";
 import { saveCognitiveTestResult } from "./session";
 import { TEST_DEFINITIONS, parseTestType, type SupportedTestType } from "./registry";
 import { DigitSpanTest, type DigitSpanResultPayload } from "./DigitSpanTest";
@@ -24,10 +23,9 @@ export function CognitiveTestRunnerPage() {
   const { testType: rawTestType } = useParams();
   const testType = parseTestType(rawTestType);
 
-  const stateMachine = useTestStateMachine(TestState.COUNTDOWN);
+  const stateMachine = useTestStateMachine(TestState.RUNNING);
   const timer = useHighResTimer();
   const visibility = useVisibilityGuard({ invalidateAfterMs: 5000 });
-  const [countdownToken, setCountdownToken] = useState(0);
   const [isSaving, setIsSaving] = useState(false);
 
   const queue = useMemo(
@@ -40,13 +38,11 @@ export function CognitiveTestRunnerPage() {
       ? queue[queueIndex + 1]
       : undefined;
 
-  const {
-    transitionToCountdown,
-    transitionToRunning,
-    transitionToCompleted,
-  } = stateMachine;
+  const { transitionToRunning, transitionToCompleted } = stateMachine;
   const resetTimer = timer.reset;
+  const startTimer = timer.start;
   const clearVisibilityFlags = visibility.clearFlags;
+  const markTestStart = visibility.markTestStart;
 
   // Starting a different test re-arms everything, including when the runner is
   // reused for the next test in a queue.
@@ -56,9 +52,17 @@ export function CognitiveTestRunnerPage() {
     }
     resetTimer();
     clearVisibilityFlags();
-    transitionToCountdown();
-    setCountdownToken((token) => token + 1);
-  }, [clearVisibilityFlags, resetTimer, testType, transitionToCountdown]);
+    markTestStart();
+    startTimer();
+    transitionToRunning();
+  }, [
+    clearVisibilityFlags,
+    markTestStart,
+    resetTimer,
+    startTimer,
+    testType,
+    transitionToRunning,
+  ]);
 
   const save = useCallback(
     async (payloads: Parameters<typeof saveCognitiveTestResult>[0][]) => {
@@ -192,8 +196,9 @@ export function CognitiveTestRunnerPage() {
                 onClick={() => {
                   clearVisibilityFlags();
                   resetTimer();
-                  transitionToCountdown();
-                  setCountdownToken((token) => token + 1);
+                  markTestStart();
+                  startTimer();
+                  transitionToRunning();
                 }}
               >
                 Run again
@@ -208,17 +213,6 @@ export function CognitiveTestRunnerPage() {
         ) : null}
       </main>
 
-      <CountdownOverlay
-        key={countdownToken}
-        open={stateMachine.state === TestState.COUNTDOWN}
-        from={3}
-        label={definition.title}
-        onComplete={() => {
-          visibility.markTestStart();
-          timer.start();
-          transitionToRunning();
-        }}
-      />
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button, SegmentedControl, Stat, StatGrid } from "@/components/ui";
 import type { ReactionTimeMode, ReactionTimeResult } from "@/types/metrics";
+import { CountdownOverlay } from "./CountdownOverlay";
 import styles from "./ReactionTimeTest.module.css";
 
 export type ReactionTimeResultPayload = Omit<
@@ -13,7 +14,7 @@ interface ReactionTimeTestProps {
   onComplete: (payload: ReactionTimeResultPayload) => void;
 }
 
-type UiPhase = "setup" | "running" | "results";
+type UiPhase = "setup" | "countdown" | "running" | "results";
 type TrialPhase = "wait" | "stimulus" | "catch";
 type Trial = { kind: "go"; direction: "left" | "right" } | { kind: "catch" };
 
@@ -258,7 +259,7 @@ export function ReactionTimeTest({ paused, onComplete }: ReactionTimeTestProps) 
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [respond, uiPhase]);
 
-  const start = () => {
+  const beginBlock = useCallback(() => {
     accumulator.current = emptyAccumulator();
     finishedRef.current = false;
     blockEndsAtRef.current = Date.now() + BLOCK_DURATION_MS;
@@ -267,7 +268,7 @@ export function ReactionTimeTest({ paused, onComplete }: ReactionTimeTestProps) 
     setPayload(null);
     setUiPhase("running");
     nextTrial();
-  };
+  }, [nextTrial]);
 
   if (uiPhase === "setup") {
     return (
@@ -294,11 +295,21 @@ export function ReactionTimeTest({ paused, onComplete }: ReactionTimeTestProps) 
             )}
             <li>Runs for three minutes.</li>
           </ol>
-          <Button size="lg" fullWidth onClick={start}>
+          <Button size="lg" fullWidth onClick={() => setUiPhase("countdown")}>
             Start
           </Button>
         </div>
       </div>
+    );
+  }
+
+  if (uiPhase === "countdown") {
+    return (
+      <CountdownOverlay
+        open
+        label={mode === "simple" ? "Tap when it appears" : "Tap the arrow's side"}
+        onComplete={beginBlock}
+      />
     );
   }
 

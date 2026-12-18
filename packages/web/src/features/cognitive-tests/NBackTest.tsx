@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { Button, SegmentedControl, Stat, StatGrid } from "@/components/ui";
 import type { NBackResult } from "@/types/metrics";
 import { zScore } from "./testUtils";
+import { CountdownOverlay } from "./CountdownOverlay";
 import styles from "./NBackTest.module.css";
 
 export type NBackResultPayload = Omit<
@@ -14,7 +15,7 @@ interface NBackTestProps {
   onComplete: (payload: NBackResultPayload) => void;
 }
 
-type UiPhase = "setup" | "running" | "results";
+type UiPhase = "setup" | "countdown" | "running" | "results";
 type TrialPhase = "stimulus" | "blank";
 
 const STIMULUS_MS = 500;
@@ -229,7 +230,7 @@ export function NBackTest({ paused, onComplete }: NBackTestProps) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [registerMatch, uiPhase]);
 
-  const start = () => {
+  const beginBlock = () => {
     const sequence = buildSequence(nLevel);
     if (!sequence) {
       return;
@@ -292,11 +293,21 @@ export function NBackTest({ paused, onComplete }: NBackTestProps) {
             Highlighted letters are matches.
           </p>
 
-          <Button size="lg" fullWidth onClick={start}>
+          <Button size="lg" fullWidth onClick={() => setUiPhase("countdown")}>
             Start
           </Button>
         </div>
       </div>
+    );
+  }
+
+  if (uiPhase === "countdown") {
+    return (
+      <CountdownOverlay
+        open
+        label={`Press MATCH on a repeat from ${nLevel} back`}
+        onComplete={beginBlock}
+      />
     );
   }
 
