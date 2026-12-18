@@ -29,39 +29,6 @@
   line-height: var(--line-height-normal);
 }
 
-.modeRow {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-.modeButton {
-  flex: 1 1 auto;
-  min-width: calc(var(--size-touch-target) * 2);
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background-color: var(--color-bg-tertiary);
-  color: var(--color-text-primary);
-  font-size: var(--font-size-sm);
-  line-height: var(--line-height-normal);
-  transition: border-color var(--transition-normal), background-color var(--transition-normal);
-}
-
-.modeButton:hover {
-  border-color: var(--color-border-focus);
-}
-
-.modeButton:focus-visible {
-  outline: var(--focus-ring-width) solid var(--color-border-focus);
-  outline-offset: var(--focus-ring-offset);
-}
-
-.modeButtonActive {
-  border-color: var(--color-accent);
-  background-color: var(--color-accent-muted);
-}
-
 .pausedBanner {
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-md);

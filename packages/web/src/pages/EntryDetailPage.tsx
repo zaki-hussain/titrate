@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
-import { Button } from "@/components/Button/Button";
-import { ConfirmModal } from "@/components/ConfirmModal/ConfirmModal";
-import { Input } from "@/components/Input/Input";
-import { Select } from "@/components/Select/Select";
+import { Button } from "@/components/ui";
+import { ConfirmDialog } from "@/components/ui";
+import { Input } from "@/components/ui";
+import { Select } from "@/components/ui";
 import { useEntry, useGlobalUnits, useMeasurementSources } from "@/db/hooks";
 import {
   createEntry,
@@ -521,7 +521,7 @@ export function EntryDetailPage() {
         </div>
       )}
 
-      <ConfirmModal
+      <ConfirmDialog
         open={showDeleteModal}
         title="Delete this entry?"
         description={buildDeleteSummary(entry)}

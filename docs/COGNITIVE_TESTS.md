@@ -1,5 +1,10 @@
 # Titrate — Cognitive Test Specifications
 
+> **Superseded in part.** See [COGNITIVE_TEST_REVIEW.md](COGNITIVE_TEST_REVIEW.md)
+> for the current verdict on which tests are worth running and the corrected
+> parameters for reaction time and n-back. Where the two disagree, the review
+> wins. This document remains the reference for test mechanics.
+
 Detailed implementation specifications for four cognitive tests designed for ADHD self-monitoring. Each test is scientifically grounded, implementable in-browser with accurate timing, and produces auto-logged results stored in IndexedDB alongside other health metrics.
 
 ---

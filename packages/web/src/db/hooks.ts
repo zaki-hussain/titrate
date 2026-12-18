@@ -9,6 +9,7 @@ import type {
   MedicationCatalogBrand,
   MedicationCatalogDosage,
   MedicationCatalogType,
+  Regimen,
   WeightUnit,
 } from "@/types/metrics";
 import type { ProfileSettings, SettingRecord } from "@/types/settings";
@@ -95,6 +96,35 @@ export function useMealTemplates(): MealTemplate[] {
 
 export function useCustomDrugs(): Drug[] {
   return useLiveQuery(async () => db.customDrugs.toArray(), [], []);
+}
+
+/** Every regimen, most recently started first. */
+export function useRegimens(): Regimen[] {
+  return useLiveQuery(
+    async () => {
+      const rows = await db.regimens.toArray();
+      return rows.sort((left, right) => right.startedAt - left.startedAt);
+    },
+    [],
+    [],
+  );
+}
+
+/**
+ * The medication currently being taken, or undefined if none is set.
+ *
+ * `undefined` is also the value while the first query is in flight, so callers
+ * that need to tell "not set up yet" from "still loading" should use
+ * `useRegimens()` and check for an empty array.
+ */
+export function useActiveRegimen(): Regimen | undefined {
+  return useLiveQuery(async () => {
+    const open = await db.regimens
+      .filter((regimen) => regimen.endedAt === undefined)
+      .toArray();
+
+    return open.sort((left, right) => right.startedAt - left.startedAt)[0];
+  }, []);
 }
 
 export function useProfile(): ProfileSettings {

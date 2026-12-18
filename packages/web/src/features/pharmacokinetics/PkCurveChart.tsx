@@ -1,173 +1,261 @@
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 import {
   Area,
   AreaChart,
   CartesianGrid,
+  ReferenceDot,
   ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
-import { computeConcentrationCurve, type DoseEvent } from "@/features/pharmacokinetics/pkEngine";
+import {
+  computeConcentrationCurve,
+  computeSingleDosePeak,
+  computeTotalConcentration,
+  type DoseEvent,
+} from "@/features/pharmacokinetics/pkEngine";
 import type { Drug } from "@/types/metrics";
-import styles from "@/features/pharmacokinetics/PkCurveChart.module.css";
+import styles from "./PkCurveChart.module.css";
 
-const HOURS_24_MS = 24 * 60 * 60 * 1000;
-const FUTURE_BUFFER_MS = 4 * 60 * 60 * 1000;
-const CURVE_RESOLUTION_MS = 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
+const CURVE_RESOLUTION_MS = 2 * 60 * 1000;
+/** How far past the last dose to draw, so the tail-off is visible. */
+const TAIL_HOURS = 10;
+/** Minimum window, so a single morning dose does not fill the whole width. */
+const MIN_WINDOW_HOURS = 14;
+/**
+ * Furthest back the window reaches. Without a cap, a dose logged yesterday
+ * stretches the axis across two days and squeezes today into half the width.
+ */
+const MAX_LOOKBACK_HOURS = 18;
 
 export interface PkDoseMarker extends DoseEvent {
   id: string;
   label: string;
-  withFood: boolean;
 }
 
 interface PkCurveChartProps {
   drug: Drug;
   doses: PkDoseMarker[];
+  /**
+   * Dose size that reads as 1.0 on the vertical axis — normally the current
+   * regimen's dose, so days above or below the usual dose look different.
+   */
+  referenceDoseMg?: number;
+  height?: number;
+  /**
+   * Shown instead of the chart when nothing taken is still in the system —
+   * drawing an empty 180px plot of a flat zero would say less than a sentence.
+   */
+  fallback?: ReactNode;
 }
 
-interface PkCurvePoint {
+interface CurvePoint {
   time: number;
-  normalised: number;
+  level: number;
 }
 
-export function PkCurveChart({ drug, doses }: PkCurveChartProps) {
+export function PkCurveChart({
+  drug,
+  doses,
+  referenceDoseMg,
+  height = 200,
+  fallback = null,
+}: PkCurveChartProps) {
+  const now = Date.now();
+
+  // A dose timed for later today has not been absorbed yet, so it must not
+  // appear in the curve — otherwise logging ahead inflates the whole day.
   const sortedDoses = useMemo(
-    () => [...doses].sort((left, right) => left.time - right.time),
+    () =>
+      doses
+        .filter((dose) => dose.time <= now)
+        .sort((left, right) => left.time - right.time),
+    // `now` is read once per render by design: the curve redraws on the
+    // parent's clock tick, not on every millisecond.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [doses],
   );
+  const firstDose = sortedDoses[0]?.time ?? now;
+  const lastDose = sortedDoses[sortedDoses.length - 1]?.time ?? now;
 
-  const now = Date.now();
-  const firstDoseTime = sortedDoses[0]?.time ?? now;
-  const lastDoseTime = sortedDoses[sortedDoses.length - 1]?.time ?? now;
-  const chartStartTime = firstDoseTime;
-  const chartEndTime = Math.max(lastDoseTime + HOURS_24_MS, now + FUTURE_BUFFER_MS);
-  const showNowIndicator = now >= chartStartTime && now <= chartEndTime;
-
-  const curve = useMemo<PkCurvePoint[]>(
-    () =>
-      computeConcentrationCurve(
-        sortedDoses,
-        drug,
-        chartStartTime,
-        chartEndTime,
-        CURVE_RESOLUTION_MS,
-      ).map((point) => ({
-        time: point.time,
-        normalised: point.normalised,
-      })),
-    [chartEndTime, chartStartTime, drug, sortedDoses],
+  const startTime = Math.max(
+    Math.min(firstDose - HOUR_MS, now - HOUR_MS),
+    now - MAX_LOOKBACK_HOURS * HOUR_MS,
+  );
+  // Always reach past the present, so the "now" marker has somewhere to sit:
+  // without it the chart can show only yesterday and leave out where you are.
+  const endTime = Math.max(
+    lastDose + TAIL_HOURS * HOUR_MS,
+    now + HOUR_MS,
+    startTime + MIN_WINDOW_HOURS * HOUR_MS,
   );
 
+  const referencePeak = useMemo(() => {
+    const doseMg =
+      referenceDoseMg ??
+      sortedDoses[sortedDoses.length - 1]?.doseMg ??
+      drug.availableDoses[Math.floor(drug.availableDoses.length / 2)] ??
+      0;
+    return computeSingleDosePeak(drug, doseMg);
+  }, [drug, referenceDoseMg, sortedDoses]);
+
+  const curve = useMemo<CurvePoint[]>(() => {
+    const points = computeConcentrationCurve(
+      sortedDoses,
+      drug,
+      startTime,
+      endTime,
+      CURVE_RESOLUTION_MS,
+    );
+    return points.map((point) => ({
+      time: point.time,
+      level: referencePeak > 0 ? point.concentration / referencePeak : 0,
+    }));
+  }, [drug, endTime, referencePeak, sortedDoses, startTime]);
+
+  const peakLevel = useMemo(
+    () => curve.reduce((max, point) => Math.max(max, point.level), 0),
+    [curve],
+  );
+  const axisMax = Math.max(1.1, Math.ceil(peakLevel * 10) / 10 + 0.1);
+
+  // Below this the curve is visually indistinguishable from the axis.
+  if (peakLevel < 0.02) {
+    return <>{fallback}</>;
+  }
+
+  const nowLevel =
+    referencePeak > 0
+      ? computeTotalConcentration(now, sortedDoses, drug) / referencePeak
+      : 0;
+  const showNow = now >= startTime && now <= endTime;
+
   return (
-    <div className={styles.container}>
-      <div className={styles.header}>
-        <h3 className={styles.title}>Predicted concentration</h3>
-        <p className={styles.subtitle}>{drug.name} · relative level (0-1)</p>
-      </div>
-      <div className={styles.chart}>
-        <ResponsiveContainer width="100%" height="100%">
-          <AreaChart data={curve} margin={CHART_MARGINS}>
-            <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" />
-            <XAxis
-              type="number"
-              dataKey="time"
-              domain={[chartStartTime, chartEndTime]}
-              scale="time"
-              tick={axisTickStyle}
-              tickFormatter={(value) => formatAxisTime(value)}
-              minTickGap={32}
-            />
-            <YAxis
-              type="number"
-              domain={[0, 1]}
-              tick={axisTickStyle}
-              tickFormatter={(value) => value.toFixed(1)}
-              width={32}
-            />
-            <Tooltip
-              contentStyle={tooltipStyle}
-              labelStyle={tooltipLabelStyle}
-              labelFormatter={(value) => formatTooltipTime(value)}
-              formatter={(value: number) => [`${value.toFixed(2)}`, "Relative level"]}
-            />
-            <Area
-              type="monotone"
-              dataKey="normalised"
+    <div className={styles.chart} style={{ height }}>
+      <ResponsiveContainer width="100%" height="100%">
+        <AreaChart data={curve} margin={{ top: 8, right: 10, left: -18, bottom: 0 }}>
+          <defs>
+            <linearGradient id="pk-fill" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="var(--color-accent)" stopOpacity={0.32} />
+              <stop offset="100%" stopColor="var(--color-accent)" stopOpacity={0.02} />
+            </linearGradient>
+          </defs>
+
+          <CartesianGrid
+            stroke="var(--color-border-subtle)"
+            vertical={false}
+          />
+          <XAxis
+            type="number"
+            dataKey="time"
+            domain={[startTime, endTime]}
+            scale="time"
+            tick={AXIS_TICK}
+            tickFormatter={formatHour}
+            tickLine={false}
+            axisLine={{ stroke: "var(--color-border)" }}
+            minTickGap={44}
+          />
+          <YAxis
+            type="number"
+            domain={[0, axisMax]}
+            tick={AXIS_TICK}
+            tickFormatter={(value: number) => value.toFixed(1)}
+            tickLine={false}
+            axisLine={false}
+            width={44}
+          />
+          <Tooltip
+            contentStyle={TOOLTIP_STYLE}
+            labelStyle={TOOLTIP_LABEL_STYLE}
+            itemStyle={{ color: "var(--color-text-primary)" }}
+            labelFormatter={(value: number) => formatDateTime(value)}
+            formatter={(value: number) => [value.toFixed(2), "Level"]}
+          />
+
+          {/* The usual single-dose peak, so today reads against a known mark. */}
+          <ReferenceLine
+            y={1}
+            stroke="var(--color-border-strong)"
+            strokeDasharray="4 4"
+          />
+
+          <Area
+            type="monotone"
+            dataKey="level"
+            stroke="var(--color-accent)"
+            strokeWidth={2}
+            fill="url(#pk-fill)"
+            isAnimationActive={false}
+          />
+
+          {sortedDoses.map((dose) => (
+            <ReferenceLine
+              key={dose.id}
+              x={dose.time}
               stroke="var(--color-accent)"
-              strokeWidth={2}
-              fill="var(--color-accent-muted)"
-              isAnimationActive={false}
+              strokeOpacity={0.35}
+              strokeWidth={1}
             />
-            {sortedDoses.map((dose) => (
-              <ReferenceLine
-                key={dose.id}
-                x={dose.time}
-                stroke="var(--color-border)"
-                strokeDasharray="4 4"
-                label={{
-                  value: `${dose.label}${dose.withFood ? "  🍴" : ""}`,
-                  fill: "var(--color-text-secondary)",
-                  fontSize: "var(--font-size-xs)",
-                  position: "insideTopLeft",
-                }}
-              />
-            ))}
-            {showNowIndicator ? (
+          ))}
+
+          {showNow ? (
+            <>
               <ReferenceLine
                 x={now}
-                stroke="var(--color-text-muted)"
-                strokeDasharray="2 2"
-                label={{
-                  value: "Now",
-                  fill: "var(--color-text-muted)",
-                  fontSize: "var(--font-size-xs)",
-                  position: "insideTopRight",
-                }}
+                stroke="var(--color-text-secondary)"
+                strokeDasharray="3 3"
               />
-            ) : null}
-          </AreaChart>
-        </ResponsiveContainer>
-      </div>
+              <ReferenceDot
+                x={now}
+                y={nowLevel}
+                r={4}
+                fill="var(--color-accent)"
+                stroke="var(--color-bg-secondary)"
+                strokeWidth={2}
+                isFront
+              />
+            </>
+          ) : null}
+        </AreaChart>
+      </ResponsiveContainer>
     </div>
   );
 }
 
-const CHART_MARGINS = { top: 8, right: 8, left: 0, bottom: 8 };
-
-const axisTickStyle = {
+const AXIS_TICK = {
   fill: "var(--color-text-muted)",
-  fontSize: "var(--font-size-xs)",
+  fontSize: 11,
 };
 
-const tooltipStyle = {
+const TOOLTIP_STYLE = {
   backgroundColor: "var(--color-bg-elevated)",
   border: "1px solid var(--color-border)",
-  borderRadius: "var(--radius-sm)",
-  color: "var(--color-text-primary)",
+  borderRadius: "var(--radius-md)",
+  boxShadow: "var(--shadow-md)",
+  fontSize: "0.8125rem",
+  padding: "6px 10px",
 };
 
-const tooltipLabelStyle = {
-  color: "var(--color-text-secondary)",
-  fontSize: "var(--font-size-xs)",
-  lineHeight: "var(--line-height-tight)",
+const TOOLTIP_LABEL_STYLE = {
+  color: "var(--color-text-muted)",
+  fontSize: "0.75rem",
+  marginBottom: 2,
 };
 
-function formatAxisTime(timestamp: number): string {
-  const date = new Date(timestamp);
-  return date.toLocaleTimeString(undefined, {
+function formatHour(timestamp: number): string {
+  return new Date(timestamp).toLocaleTimeString(undefined, {
     hour: "numeric",
     minute: "2-digit",
   });
 }
 
-function formatTooltipTime(timestamp: number): string {
-  const date = new Date(timestamp);
-  return date.toLocaleString(undefined, {
-    month: "short",
-    day: "numeric",
+function formatDateTime(timestamp: number): string {
+  return new Date(timestamp).toLocaleString(undefined, {
+    weekday: "short",
     hour: "numeric",
     minute: "2-digit",
   });

@@ -1,160 +1,68 @@
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
-import { Button } from "@/components/Button/Button";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Button, SegmentedControl, Stat, StatGrid } from "@/components/ui";
 import type { NBackResult } from "@/types/metrics";
-import { zScore } from "@/features/cognitive-tests/testUtils";
+import { zScore } from "./testUtils";
 import styles from "./NBackTest.module.css";
 
-export type NBackResultPayload = Omit<NBackResult, "durationMs" | "interrupted">;
+export type NBackResultPayload = Omit<
+  NBackResult,
+  "durationMs" | "interrupted" | "platform" | "minutesSinceDose"
+>;
 
 interface NBackTestProps {
   paused: boolean;
   onComplete: (payload: NBackResultPayload) => void;
 }
 
-type UiPhase = "instructions" | "running" | "results";
-
-type TrialPhase = "stimulus" | "fixation";
+type UiPhase = "setup" | "running" | "results";
+type TrialPhase = "stimulus" | "blank";
 
 const STIMULUS_MS = 500;
-const FIXATION_MS = 2000;
-const SCORABLE_TRIALS = 20;
-const TARGET_COUNT = 6;
+const BLANK_MS = 2000;
 
-const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
+/**
+ * Enough scorable trials for d′ to mean something.
+ *
+ * d′ is a ratio of hit rate to false-alarm rate, and with only a handful of
+ * targets a single missed match swings it wildly. Sixty trials with a third of
+ * them targets keeps the measurement error well below the size of change worth
+ * noticing.
+ */
+const SCORABLE_TRIALS = 60;
+const TARGET_COUNT = 20;
 
-function pickTargetIndices(targetCount: number, len: number): Set<number> {
-  for (let attempt = 0; attempt < 10000; attempt++) {
-    const set = new Set<number>();
-    while (set.size < targetCount) {
-      set.add(Math.floor(Math.random() * len));
-    }
-    const sorted = [...set].sort((a, b) => a - b);
-    let ok = true;
-    for (let i = 0; i < sorted.length - 1; i++) {
-      if (sorted[i + 1]! - sorted[i]! === 1) {
-        ok = false;
-        break;
-      }
-    }
-    if (ok) {
-      return set;
-    }
-  }
-  throw new Error("pickTargetIndices: could not sample non-adjacent targets");
-}
+const LETTERS = "BCDFGHJKLMNPQRSTVWXZ".split("");
 
-function pickLetter(forbidden: ReadonlySet<string>): string | null {
-  const candidates = LETTERS.filter((letter) => !forbidden.has(letter));
-  if (candidates.length === 0) {
-    return null;
-  }
-  return candidates[Math.floor(Math.random() * candidates.length)]!;
-}
-
-function buildSequence(n: number): { letters: string[]; isTarget: boolean[] } {
-  const buffer = n;
-  const total = buffer + SCORABLE_TRIALS;
-  const targetRel = pickTargetIndices(TARGET_COUNT, SCORABLE_TRIALS);
-  const letters: string[] = [];
-  const isTarget: boolean[] = [];
-
-  for (let i = 0; i < total; i++) {
-    const rel = i - buffer;
-    const trialIsTarget = rel >= 0 && targetRel.has(rel);
-    isTarget.push(trialIsTarget);
-
-    if (trialIsTarget) {
-      letters.push(letters[i - n]!);
-      continue;
-    }
-
-    const forbidden = new Set<string>();
-    if (i >= n) {
-      forbidden.add(letters[i - n]!);
-    }
-    if (n > 1 && i - (n - 1) >= 0) {
-      forbidden.add(letters[i - (n - 1)]!);
-    }
-    if (i - (n + 1) >= 0) {
-      forbidden.add(letters[i - (n + 1)]!);
-    }
-    const chosen = pickLetter(forbidden);
-    if (chosen === null) {
-      throw new Error("pickLetter exhausted alphabet");
-    }
-    letters.push(chosen);
-  }
-
-  return { letters, isTarget };
-}
-
-function tryBuildSequence(n: number): { letters: string[]; isTarget: boolean[] } | null {
-  for (let attempt = 0; attempt < 200; attempt++) {
-    try {
-      return buildSequence(n);
-    } catch {
-      // pickTargetIndices or pickLetter edge case — retry
-    }
-  }
-  return null;
-}
-
-function computeDPrime(hits: number, misses: number, falseAlarms: number, correctRejections: number): number {
-  const nSignal = hits + misses;
-  const nNoise = falseAlarms + correctRejections;
-  const pHit = (hits + 0.5) / (nSignal + 1);
-  const pFa = (falseAlarms + 0.5) / (nNoise + 1);
-  return zScore(pHit) - zScore(pFa);
-}
-
-function mean(values: number[]): number {
-  if (values.length === 0) {
-    return 0;
-  }
-  return values.reduce((acc, v) => acc + v, 0) / values.length;
-}
+const LEVEL_OPTIONS = [
+  { value: "1", label: "1-back" },
+  { value: "2", label: "2-back" },
+  { value: "3", label: "3-back" },
+];
 
 export function NBackTest({ paused, onComplete }: NBackTestProps) {
-  const [uiPhase, setUiPhase] = useState<UiPhase>("instructions");
+  const [uiPhase, setUiPhase] = useState<UiPhase>("setup");
   const [nLevel, setNLevel] = useState(2);
   const [letters, setLetters] = useState<string[]>([]);
   const [trialIndex, setTrialIndex] = useState(0);
   const [trialPhase, setTrialPhase] = useState<TrialPhase>("stimulus");
+  const [responded, setResponded] = useState(false);
   const [payload, setPayload] = useState<NBackResultPayload | null>(null);
 
   const pausedRef = useRef(paused);
-  const trialIndexRef = useRef(0);
-  const trialPhaseRef = useRef<TrialPhase>("stimulus");
   const lettersRef = useRef<string[]>([]);
   const isTargetRef = useRef<boolean[]>([]);
+  const trialIndexRef = useRef(0);
+  const trialPhaseRef = useRef<TrialPhase>("stimulus");
   const nLevelRef = useRef(nLevel);
   const onsetRef = useRef<number | null>(null);
   const respondedRef = useRef(false);
-  const hitRtMsRef = useRef<number[]>([]);
-  const hitsRef = useRef(0);
-  const missesRef = useRef(0);
-  const falseAlarmsRef = useRef(0);
-  const correctRejectionsRef = useRef(0);
   const timerRef = useRef<number | null>(null);
+  const finishedRef = useRef(false);
+  const tally = useRef(emptyTally());
 
   useEffect(() => {
     pausedRef.current = paused;
   }, [paused]);
-
-  useEffect(() => {
-    trialIndexRef.current = trialIndex;
-  }, [trialIndex]);
-
-  useEffect(() => {
-    trialPhaseRef.current = trialPhase;
-  }, [trialPhase]);
 
   useEffect(() => {
     nLevelRef.current = nLevel;
@@ -167,100 +75,72 @@ export function NBackTest({ paused, onComplete }: NBackTestProps) {
     }
   }, []);
 
-  const finishedRef = useRef(false);
+  useEffect(() => () => clearTimer(), [clearTimer]);
 
-  const totalTrialCount = useMemo(() => {
-    if (letters.length > 0) {
-      return letters.length;
-    }
-    return nLevel + SCORABLE_TRIALS;
-  }, [letters.length, nLevel]);
-
-  const recordScorableOutcome = useCallback((absoluteIndex: number) => {
-    const level = nLevelRef.current;
-    if (absoluteIndex < level) {
+  /** Scores the trial that is ending. Buffer trials have no correct answer. */
+  const scoreTrial = useCallback((index: number) => {
+    if (index < nLevelRef.current) {
       return;
     }
-    const target = isTargetRef.current[absoluteIndex];
-    const responded = respondedRef.current;
-    if (target) {
-      if (responded) {
-        hitsRef.current += 1;
+
+    const isTarget = isTargetRef.current[index] === true;
+    const didRespond = respondedRef.current;
+
+    if (isTarget) {
+      if (didRespond) {
+        tally.current.hits += 1;
       } else {
-        missesRef.current += 1;
+        tally.current.misses += 1;
       }
       return;
     }
-    if (responded) {
-      falseAlarmsRef.current += 1;
+
+    if (didRespond) {
+      tally.current.falseAlarms += 1;
     } else {
-      correctRejectionsRef.current += 1;
+      tally.current.correctRejections += 1;
     }
   }, []);
 
-  const goToResults = useCallback(() => {
+  const finish = useCallback(() => {
     if (finishedRef.current) {
       return;
     }
     finishedRef.current = true;
     clearTimer();
-    const hits = hitsRef.current;
-    const misses = missesRef.current;
-    const falseAlarms = falseAlarmsRef.current;
-    const correctRejections = correctRejectionsRef.current;
-    const hitRts = hitRtMsRef.current;
-    const level = nLevelRef.current;
-    const seqLen = lettersRef.current.length;
 
-    const accuracy =
-      SCORABLE_TRIALS > 0 ? (hits + correctRejections) / SCORABLE_TRIALS : 0;
-    const dPrime = computeDPrime(hits, misses, falseAlarms, correctRejections);
+    const { hits, misses, falseAlarms, correctRejections, hitRts } = tally.current;
+    const scored = hits + misses + falseAlarms + correctRejections;
 
     setPayload({
       testType: "n_back",
-      nLevel: level,
-      dPrime,
-      accuracy,
+      nLevel: nLevelRef.current,
+      dPrime: computeDPrime(hits, misses, falseAlarms, correctRejections),
+      accuracy: scored > 0 ? (hits + correctRejections) / scored : 0,
       hits,
       misses,
       falseAlarms,
       correctRejections,
-      meanHitRtMs: mean(hitRts),
-      trialCount: SCORABLE_TRIALS,
-      sequenceLength: seqLen,
+      meanHitRtMs:
+        hitRts.length > 0
+          ? hitRts.reduce((sum, value) => sum + value, 0) / hitRts.length
+          : 0,
+      trialCount: scored,
+      sequenceLength: lettersRef.current.length,
     });
     setUiPhase("results");
   }, [clearTimer]);
 
+  /**
+   * Drives the trial clock.
+   *
+   * A response counts for the whole trial — the letter plus the blank that
+   * follows it — because a match in a 2-back takes most people well over half
+   * a second to recognise. Accepting responses only while the letter is on
+   * screen would score almost every genuine match as a miss.
+   */
   useEffect(() => {
-    return () => {
-      clearTimer();
-    };
-  }, [clearTimer]);
-
-  useLayoutEffect(() => {
-    if (uiPhase !== "running" || trialPhase !== "stimulus") {
-      onsetRef.current = null;
-      return undefined;
-    }
-    const id = window.requestAnimationFrame((ts) => {
-      onsetRef.current = ts;
-    });
-    return () => {
-      window.cancelAnimationFrame(id);
-    };
-  }, [uiPhase, trialPhase, trialIndex]);
-
-  useEffect(() => {
-    if (uiPhase !== "running" || trialPhase !== "stimulus") {
-      return undefined;
-    }
-    respondedRef.current = false;
-    return undefined;
-  }, [uiPhase, trialPhase, trialIndex]);
-
-  useEffect(() => {
-    if (uiPhase !== "running") {
+    if (uiPhase !== "running" || paused) {
       return undefined;
     }
 
@@ -269,63 +149,64 @@ export function NBackTest({ paused, onComplete }: NBackTestProps) {
       return undefined;
     }
 
+    clearTimer();
+
     if (trialPhase === "stimulus") {
-      clearTimer();
       timerRef.current = window.setTimeout(() => {
         timerRef.current = null;
-        if (trialPhaseRef.current !== "stimulus" || trialIndexRef.current !== trialIndex) {
-          return;
-        }
-        recordScorableOutcome(trialIndexRef.current);
-        setTrialPhase("fixation");
+        trialPhaseRef.current = "blank";
+        setTrialPhase("blank");
       }, STIMULUS_MS);
-      return () => {
-        clearTimer();
-      };
-    }
-
-    if (trialPhase === "fixation") {
-      clearTimer();
+    } else {
       timerRef.current = window.setTimeout(() => {
         timerRef.current = null;
-        if (trialPhaseRef.current !== "fixation" || trialIndexRef.current !== trialIndex) {
+        const index = trialIndexRef.current;
+        scoreTrial(index);
+
+        if (index >= total - 1) {
+          finish();
           return;
         }
-        const ti = trialIndexRef.current;
-        if (ti >= total - 1) {
-          goToResults();
-          return;
-        }
-        trialIndexRef.current = ti + 1;
-        setTrialIndex(ti + 1);
+
+        trialIndexRef.current = index + 1;
+        respondedRef.current = false;
+        setResponded(false);
+        setTrialIndex(index + 1);
+        trialPhaseRef.current = "stimulus";
         setTrialPhase("stimulus");
-      }, FIXATION_MS);
-      return () => {
-        clearTimer();
-      };
+      }, BLANK_MS);
     }
 
-    return undefined;
-  }, [clearTimer, goToResults, recordScorableOutcome, trialIndex, trialPhase, uiPhase]);
+    return () => clearTimer();
+  }, [clearTimer, finish, paused, scoreTrial, trialIndex, trialPhase, uiPhase]);
+
+  useLayoutEffect(() => {
+    if (uiPhase !== "running" || trialPhase !== "stimulus") {
+      return undefined;
+    }
+    const frame = window.requestAnimationFrame((timestamp) => {
+      onsetRef.current = timestamp;
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [trialIndex, trialPhase, uiPhase]);
 
   const registerMatch = useCallback(
     (timeStamp: number) => {
-      if (pausedRef.current || uiPhase !== "running" || trialPhaseRef.current !== "stimulus") {
+      if (pausedRef.current || uiPhase !== "running" || respondedRef.current) {
         return;
       }
-      if (respondedRef.current) {
-        return;
-      }
-      const onset = onsetRef.current;
-      if (onset === null) {
-        return;
-      }
+
       respondedRef.current = true;
-      const rt = timeStamp - onset;
-      const absoluteIndex = trialIndexRef.current;
-      const target = isTargetRef.current[absoluteIndex];
-      if (target && absoluteIndex >= nLevelRef.current) {
-        hitRtMsRef.current.push(rt);
+      setResponded(true);
+
+      const index = trialIndexRef.current;
+      const onset = onsetRef.current;
+      if (
+        onset !== null &&
+        index >= nLevelRef.current &&
+        isTargetRef.current[index] === true
+      ) {
+        tally.current.hitRts.push(timeStamp - onset);
       }
     },
     [uiPhase],
@@ -336,97 +217,84 @@ export function NBackTest({ paused, onComplete }: NBackTestProps) {
       return undefined;
     }
 
-    const onKeyDown = (ev: KeyboardEvent) => {
-      if (ev.repeat) {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.repeat || (event.key !== " " && event.key !== "Spacebar")) {
         return;
       }
-      if (ev.key !== " " && ev.key !== "Spacebar") {
-        return;
-      }
-      ev.preventDefault();
-      registerMatch(ev.timeStamp);
+      event.preventDefault();
+      registerMatch(event.timeStamp);
     };
 
     window.addEventListener("keydown", onKeyDown);
-    return () => {
-      window.removeEventListener("keydown", onKeyDown);
-    };
+    return () => window.removeEventListener("keydown", onKeyDown);
   }, [registerMatch, uiPhase]);
 
-  const onMatchPointerDown = (ev: React.PointerEvent<HTMLButtonElement>) => {
-    ev.preventDefault();
-    registerMatch(ev.nativeEvent.timeStamp);
-  };
-
-  const startBlock = () => {
-    const built = tryBuildSequence(nLevel);
-    if (!built) {
+  const start = () => {
+    const sequence = buildSequence(nLevel);
+    if (!sequence) {
       return;
     }
+
     clearTimer();
     finishedRef.current = false;
-    lettersRef.current = built.letters;
-    isTargetRef.current = built.isTarget;
-    setLetters(built.letters);
-    hitsRef.current = 0;
-    missesRef.current = 0;
-    falseAlarmsRef.current = 0;
-    correctRejectionsRef.current = 0;
-    hitRtMsRef.current = [];
+    tally.current = emptyTally();
+    lettersRef.current = sequence.letters;
+    isTargetRef.current = sequence.isTarget;
     trialIndexRef.current = 0;
+    respondedRef.current = false;
+    trialPhaseRef.current = "stimulus";
+
+    setLetters(sequence.letters);
     setTrialIndex(0);
+    setResponded(false);
     setTrialPhase("stimulus");
     setPayload(null);
     setUiPhase("running");
   };
 
-  const finishAndSave = () => {
-    if (payload) {
-      onComplete(payload);
-    }
-  };
-
-  if (uiPhase === "instructions") {
+  if (uiPhase === "setup") {
     return (
       <div className={styles.root}>
-        <div className={styles.instructions}>
-          <p className={styles.instructionsLead}>
-            A new letter appears every few seconds. Press MATCH only when the current letter is the same as the one
-            from <strong>N</strong> steps ago (N-back). The first {nLevel} letters are practice buffer trials and are
-            not scored.
-          </p>
-          <div className={styles.modeRow} role="group" aria-label="N-back level">
-            {([1, 2, 3] as const).map((level) => (
-              <button
-                key={level}
-                type="button"
-                className={`${styles.modeButton} ${nLevel === level ? styles.modeButtonActive : ""}`}
-                onClick={() => setNLevel(level)}
-              >
-                {level}-back
-              </button>
-            ))}
-          </div>
-          <h4 className={styles.examplesTitle}>Worked examples (2-back)</h4>
-          <ol className={styles.examplesList}>
+        <div className={styles.setup}>
+          <SegmentedControl
+            label="Level"
+            value={String(nLevel)}
+            options={LEVEL_OPTIONS}
+            onChange={(value) => setNLevel(Number.parseInt(value, 10))}
+            fullWidth
+          />
+
+          <ol className={styles.rules}>
             <li>
-              Letters: <span className={styles.exampleLetters}>H → F → H</span>. The third H matches the letter two
-              steps back — press MATCH.
+              Letters appear one at a time. Press MATCH when the letter is the
+              same as the one <strong>{nLevel}</strong> back.
             </li>
+            <li>You have until the next letter appears to respond.</li>
             <li>
-              Letters: <span className={styles.exampleLetters}>P → Q → R</span>. The third letter R does not match P
-              (two back) — do not press.
-            </li>
-            <li>
-              Letters: <span className={styles.exampleLetters}>M → K → M</span>. The third M matches M from two steps
-              back — press MATCH.
+              The first {nLevel} {nLevel === 1 ? "letter is" : "letters are"} not
+              scored — there is nothing to compare yet.
             </li>
           </ol>
-          <p className={styles.instructionsLead}>
-            Each letter shows for {STIMULUS_MS / 1000} s, then a cross appears for {FIXATION_MS / 1000} s. There is no
-            feedback until the end. Use the button or Spacebar.
+
+          <div className={styles.example} aria-label={`${nLevel}-back example`}>
+            {buildExample(nLevel).map((item, index) => (
+              <span
+                key={index}
+                className={`${styles.exampleLetter} ${
+                  item.isMatch ? styles.exampleMatch : ""
+                }`}
+              >
+                {item.letter}
+              </span>
+            ))}
+          </div>
+          <p className={styles.exampleCaption}>
+            Highlighted letters are matches.
           </p>
-          <Button onClick={startBlock}>Begin block</Button>
+
+          <Button size="lg" fullWidth onClick={start}>
+            Start
+          </Button>
         </div>
       </div>
     );
@@ -436,84 +304,209 @@ export function NBackTest({ paused, onComplete }: NBackTestProps) {
     return (
       <div className={styles.root}>
         <div className={styles.results}>
-          <h3 className={styles.resultsTitle}>Results</h3>
-          <div className={styles.statGrid}>
-            <div className={styles.stat}>
-              <span className={styles.statLabel}>d-prime (log-linear)</span>
-              <span className={styles.statValue}>{payload.dPrime.toFixed(2)}</span>
-            </div>
-            <div className={styles.stat}>
-              <span className={styles.statLabel}>Accuracy</span>
-              <span className={styles.statValue}>{(payload.accuracy * 100).toFixed(1)}%</span>
-            </div>
-            <div className={styles.stat}>
-              <span className={styles.statLabel}>Mean hit RT</span>
-              <span className={styles.statValue}>{payload.meanHitRtMs.toFixed(1)} ms</span>
-            </div>
-            <div className={styles.stat}>
-              <span className={styles.statLabel}>Hits</span>
-              <span className={styles.statValue}>{String(payload.hits)}</span>
-            </div>
-            <div className={styles.stat}>
-              <span className={styles.statLabel}>Misses</span>
-              <span className={styles.statValue}>{String(payload.misses)}</span>
-            </div>
-            <div className={styles.stat}>
-              <span className={styles.statLabel}>False alarms</span>
-              <span className={styles.statValue}>{String(payload.falseAlarms)}</span>
-            </div>
-            <div className={styles.stat}>
-              <span className={styles.statLabel}>Correct rejections</span>
-              <span className={styles.statValue}>{String(payload.correctRejections)}</span>
-            </div>
-          </div>
-          <div className={styles.actions}>
-            <Button onClick={finishAndSave}>Save and finish</Button>
-          </div>
+          <StatGrid minWidth="7rem">
+            <Stat
+              label="d′"
+              value={payload.dPrime.toFixed(2)}
+              meta="signal vs noise"
+              tone="accent"
+            />
+            <Stat
+              label="Accuracy"
+              value={Math.round(payload.accuracy * 100)}
+              unit="%"
+            />
+            <Stat
+              label="Hits"
+              value={`${payload.hits}/${payload.hits + payload.misses}`}
+            />
+            <Stat label="False alarms" value={String(payload.falseAlarms)} />
+            <Stat
+              label="Hit speed"
+              value={Math.round(payload.meanHitRtMs)}
+              unit="ms"
+            />
+          </StatGrid>
+          <Button size="lg" fullWidth onClick={() => onComplete(payload)}>
+            Save result
+          </Button>
         </div>
       </div>
     );
   }
 
+  const total = letters.length;
   const currentLetter = letters[trialIndex];
-  const progressRatio =
-    totalTrialCount > 0 ? Math.min(1, (trialIndex + (trialPhase === "fixation" ? 1 : 0)) / totalTrialCount) : 0;
-  const showLetter = trialPhase === "stimulus" && currentLetter !== undefined;
+  const isBuffer = trialIndex < nLevel;
 
   return (
     <div className={styles.root}>
-      {paused ? (
-        <div className={styles.pausedBanner} role="status">
-          Paused — tab not visible. Timers may be affected; results stay flagged if you hid the tab.
-        </div>
-      ) : null}
-      <div className={styles.progressWrap}>
-        <p className={styles.progressLabel}>
-          Trial {Math.min(trialIndex + 1, totalTrialCount)} / {totalTrialCount}
-        </p>
-        <div className={styles.progressTrack} aria-hidden>
-          <div className={styles.progressFill} style={{ width: `${progressRatio * 100}%` }} />
-        </div>
+      <div className={styles.statusBar}>
+        <span>
+          {isBuffer
+            ? "Warm-up"
+            : `${Math.max(0, trialIndex - nLevel + 1)} / ${SCORABLE_TRIALS}`}
+        </span>
+        <span>{nLevel}-back</span>
       </div>
+      <div className={styles.progressTrack} aria-hidden="true">
+        <div
+          className={styles.progressFill}
+          style={{ width: `${total > 0 ? ((trialIndex + 1) / total) * 100 : 0}%` }}
+        />
+      </div>
+
+      {paused ? (
+        <p className={styles.paused} role="status">
+          Paused while the tab is hidden
+        </p>
+      ) : null}
+
       <div className={styles.arena}>
-        {showLetter ? (
-          <span className={styles.stimulus} aria-live="polite">
-            {currentLetter}
-          </span>
+        {trialPhase === "stimulus" && currentLetter ? (
+          <span className={styles.stimulus}>{currentLetter}</span>
         ) : (
-          <span className={styles.fixation} aria-hidden>
+          <span className={styles.fixation} aria-hidden="true">
             +
           </span>
         )}
-        <button
-          type="button"
-          className={styles.matchButton}
-          onPointerDown={onMatchPointerDown}
-          disabled={paused}
-        >
-          MATCH
-        </button>
       </div>
+
+      <button
+        type="button"
+        className={`${styles.matchButton} ${responded ? styles.matchButtonPressed : ""}`}
+        onPointerDown={(event) => {
+          event.preventDefault();
+          registerMatch(event.nativeEvent.timeStamp);
+        }}
+        disabled={paused}
+      >
+        {responded ? "Match noted" : "Match"}
+      </button>
     </div>
   );
+}
+
+/* ------------------------------------------------------------------ */
+
+interface Tally {
+  hits: number;
+  misses: number;
+  falseAlarms: number;
+  correctRejections: number;
+  hitRts: number[];
+}
+
+function emptyTally(): Tally {
+  return { hits: 0, misses: 0, falseAlarms: 0, correctRejections: 0, hitRts: [] };
+}
+
+/**
+ * d′ with the log-linear correction.
+ *
+ * Adding half a trial to each count keeps the score finite when every target is
+ * hit or none is, which otherwise produces an infinite d′.
+ */
+function computeDPrime(
+  hits: number,
+  misses: number,
+  falseAlarms: number,
+  correctRejections: number,
+): number {
+  const signals = hits + misses;
+  const noise = falseAlarms + correctRejections;
+  if (signals === 0 || noise === 0) {
+    return 0;
+  }
+
+  const hitRate = (hits + 0.5) / (signals + 1);
+  const falseAlarmRate = (falseAlarms + 0.5) / (noise + 1);
+  return zScore(hitRate) - zScore(falseAlarmRate);
+}
+
+interface Sequence {
+  letters: string[];
+  isTarget: boolean[];
+}
+
+/**
+ * Builds a letter sequence with a fixed number of matches.
+ *
+ * Non-target letters avoid repeating anything at n-1, n or n+1 positions back,
+ * so a near-miss cannot be mistaken for a match and the target count is exact.
+ */
+function buildSequence(n: number): Sequence | null {
+  for (let attempt = 0; attempt < 200; attempt += 1) {
+    const sequence = tryBuildSequence(n);
+    if (sequence) {
+      return sequence;
+    }
+  }
+  return null;
+}
+
+function tryBuildSequence(n: number): Sequence | null {
+  const targetPositions = pickTargetPositions(TARGET_COUNT, SCORABLE_TRIALS);
+  if (!targetPositions) {
+    return null;
+  }
+
+  const total = n + SCORABLE_TRIALS;
+  const letters: string[] = [];
+  const isTarget: boolean[] = [];
+
+  for (let index = 0; index < total; index += 1) {
+    const scorableIndex = index - n;
+    const shouldBeTarget =
+      scorableIndex >= 0 && targetPositions.has(scorableIndex);
+    isTarget.push(shouldBeTarget);
+
+    if (shouldBeTarget) {
+      letters.push(letters[index - n]!);
+      continue;
+    }
+
+    const forbidden = new Set<string>();
+    for (const offset of [n - 1, n, n + 1]) {
+      if (offset > 0 && index - offset >= 0) {
+        forbidden.add(letters[index - offset]!);
+      }
+    }
+
+    const candidates = LETTERS.filter((letter) => !forbidden.has(letter));
+    if (candidates.length === 0) {
+      return null;
+    }
+    letters.push(candidates[Math.floor(Math.random() * candidates.length)]!);
+  }
+
+  return { letters, isTarget };
+}
+
+/** Target positions, never two in a row, so matches stay distinguishable. */
+function pickTargetPositions(count: number, length: number): Set<number> | null {
+  for (let attempt = 0; attempt < 2000; attempt += 1) {
+    const positions = new Set<number>();
+    while (positions.size < count) {
+      positions.add(Math.floor(Math.random() * length));
+    }
+
+    const sorted = [...positions].sort((left, right) => left - right);
+    const hasAdjacent = sorted.some(
+      (value, index) => index > 0 && value - sorted[index - 1]! === 1,
+    );
+    if (!hasAdjacent) {
+      return positions;
+    }
+  }
+  return null;
+}
+
+/** A short worked example for the instructions. */
+function buildExample(n: number): Array<{ letter: string; isMatch: boolean }> {
+  const letters = ["H", "K", "H", "R", "K", "R"];
+  return letters.map((letter, index) => ({
+    letter,
+    isMatch: index >= n && letters[index - n] === letter,
+  }));
 }

@@ -1,7 +1,7 @@
 import { useMemo, useState, type FormEvent, type KeyboardEvent } from "react";
 import { useNavigate } from "react-router-dom";
-import { Button } from "@/components/Button/Button";
-import { Input } from "@/components/Input/Input";
+import { Button } from "@/components/ui";
+import { Input } from "@/components/ui";
 import { createEntry } from "@/db/operations";
 import styles from "@/features/notes/NoteForm.module.css";
 

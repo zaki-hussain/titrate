@@ -11,9 +11,21 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { Card } from "@/components/Card/Card";
-import { Select } from "@/components/Select/Select";
-import { BloodPressureTrendChart, WeightTrendChart } from "@/components/Chart/Chart";
+import {
+  Card,
+  CardHeader,
+  EmptyState,
+  PageHeader,
+  SegmentedControl,
+  Select,
+  StatList,
+  StatRow,
+} from "@/components/ui";
+import {
+  BloodPressureTrendChart,
+  HeartRateTrendChart,
+  WeightTrendChart,
+} from "@/components/charts/Chart";
 import { useEntries, useSetting } from "@/db/hooks";
 import {
   DEFAULT_WEIGHT_UNIT,
@@ -24,21 +36,26 @@ import {
 import type { Entry } from "@/types/metrics";
 import styles from "@/pages/TrendsPage.module.css";
 
-type TrendsMetricType = "blood-pressure" | "weight" | "cognitive-tests";
+type TrendsMetricType =
+  | "blood-pressure"
+  | "heart-rate"
+  | "weight"
+  | "cognitive-tests";
 type CognitiveTrendType = "reaction_time" | "n_back" | "trail_making" | "digit_span";
 type RangeOption = "7d" | "30d" | "90d" | "all";
 
 const METRIC_OPTIONS = [
-  { value: "blood-pressure", label: "Blood Pressure" },
+  { value: "blood-pressure", label: "Blood pressure" },
+  { value: "heart-rate", label: "Heart rate" },
   { value: "weight", label: "Weight" },
-  { value: "cognitive-tests", label: "Cognitive Tests" },
+  { value: "cognitive-tests", label: "Cognitive tests" },
 ];
 
 const COGNITIVE_TEST_OPTIONS = [
-  { value: "reaction_time", label: "Reaction Time" },
-  { value: "n_back", label: "N-Back" },
-  { value: "trail_making", label: "Trail Making" },
-  { value: "digit_span", label: "Digit Span" },
+  { value: "reaction_time", label: "Reaction time" },
+  { value: "n_back", label: "N-back" },
+  { value: "trail_making", label: "Trail making" },
+  { value: "digit_span", label: "Digit span" },
 ];
 
 const RANGE_OPTIONS = [
@@ -85,16 +102,31 @@ export function TrendsPage() {
     () => buildWeightSeries(inRangeEntries, displayWeightUnit),
     [displayWeightUnit, inRangeEntries],
   );
+  const heartRateData = useMemo(
+    () => buildHeartRateSeries(inRangeEntries),
+    [inRangeEntries],
+  );
   const cognitiveData = useMemo(() => buildCognitiveSeries(inRangeEntries), [inRangeEntries]);
 
   const stats = useMemo(
-    () => buildMetricStats(metricType, cognitiveType, bpData, weightData, cognitiveData),
-    [bpData, cognitiveData, cognitiveType, metricType, weightData],
+    () =>
+      buildMetricStats(
+        metricType,
+        cognitiveType,
+        bpData,
+        weightData,
+        heartRateData,
+        cognitiveData,
+      ),
+    [bpData, cognitiveData, cognitiveType, heartRateData, metricType, weightData],
   );
 
   const hasSelectedMetricData = useMemo(() => {
     if (metricType === "blood-pressure") {
       return bpData.length > 0;
+    }
+    if (metricType === "heart-rate") {
+      return heartRateData.length > 0;
     }
     if (metricType === "weight") {
       return weightData.length > 0;
@@ -109,14 +141,26 @@ export function TrendsPage() {
       return cognitiveData.trailMaking.length > 0 || cognitiveData.trailRatio.length > 0;
     }
     return cognitiveData.digitSpan.length > 0;
-  }, [bpData.length, cognitiveData, cognitiveType, metricType, weightData.length]);
+  }, [
+    bpData.length,
+    cognitiveData,
+    cognitiveType,
+    heartRateData.length,
+    metricType,
+    weightData.length,
+  ]);
 
   return (
     <section className={styles.page}>
-      <header className={styles.header}>
-        <h2 className={styles.title}>Trends</h2>
-        <p className={styles.subtitle}>Review your health and cognitive metrics over time.</p>
-      </header>
+      <PageHeader title="Trends" />
+
+      <SegmentedControl
+        label="Range"
+        value={range}
+        options={RANGE_OPTIONS}
+        onChange={(value) => setRange(asRangeOption(value))}
+        fullWidth
+      />
 
       <div className={styles.controls}>
         <Select
@@ -127,24 +171,21 @@ export function TrendsPage() {
         />
         {metricType === "cognitive-tests" ? (
           <Select
-            label="Cognitive test"
+            label="Test"
             value={cognitiveType}
             onChange={(value) => setCognitiveType(asCognitiveType(value))}
             options={COGNITIVE_TEST_OPTIONS}
           />
         ) : null}
-        <Select
-          label="Range"
-          value={range}
-          onChange={(value) => setRange(asRangeOption(value))}
-          options={RANGE_OPTIONS}
-        />
       </div>
 
       {hasSelectedMetricData ? (
         <Card className={styles.chartCard}>
           {metricType === "blood-pressure" ? (
             <BloodPressureTrendChart data={bpData} />
+          ) : null}
+          {metricType === "heart-rate" ? (
+            <HeartRateTrendChart data={heartRateData} />
           ) : null}
           {metricType === "weight" ? <WeightTrendChart data={weightData} /> : null}
           {metricType === "cognitive-tests" && cognitiveType === "reaction_time" ? (
@@ -169,25 +210,21 @@ export function TrendsPage() {
           ) : null}
         </Card>
       ) : (
-        <Card className={styles.emptyCard}>
-          <h3 className={styles.emptyTitle}>No data in this range</h3>
-          <p className={styles.emptyText}>
-            Log entries for the selected metric to see a trend chart.
-          </p>
+        <Card>
+          <EmptyState title="Nothing logged in this range" size="sm" />
         </Card>
       )}
 
-      <Card className={styles.statsCard}>
-        <h3 className={styles.statsTitle}>Summary</h3>
-        <dl className={styles.statsGrid}>
-          {stats.map((stat) => (
-            <div key={stat.label} className={styles.statRow}>
-              <dt className={styles.statLabel}>{stat.label}</dt>
-              <dd className={styles.statValue}>{stat.value}</dd>
-            </div>
-          ))}
-        </dl>
-      </Card>
+      {stats.length > 0 ? (
+        <Card>
+          <CardHeader title="Summary" />
+          <StatList>
+            {stats.map((stat) => (
+              <StatRow key={stat.label} label={stat.label} value={stat.value} />
+            ))}
+          </StatList>
+        </Card>
+      ) : null}
     </section>
   );
 }
@@ -205,6 +242,12 @@ interface WeightPoint {
   occurredAt: number;
   label: string;
   value: number;
+}
+
+interface HeartRatePoint {
+  occurredAt: number;
+  label: string;
+  bpm: number;
 }
 
 interface ReactionTimePoint {
@@ -254,7 +297,7 @@ interface CognitiveSeries {
   digitSpan: DigitSpanPoint[];
 }
 
-interface StatRow {
+interface SummaryStat {
   label: string;
   value: string;
 }
@@ -354,6 +397,31 @@ function buildWeightSeries(
       };
     })
     .filter((point) => Number.isFinite(point.value))
+    .sort((left, right) => left.occurredAt - right.occurredAt);
+}
+
+/**
+ * Heart rate over time, from standalone readings and from the pulse recorded
+ * alongside a blood pressure reading — both are the same measurement.
+ */
+function buildHeartRateSeries(entries: Entry[]): HeartRatePoint[] {
+  return entries
+    .map((entry) => {
+      if (entry.type !== "heart-rate" && entry.type !== "blood-pressure") {
+        return undefined;
+      }
+      const data = entry.data as Record<string, unknown>;
+      const bpm = asNumber(entry.type === "heart-rate" ? data.bpm : data.pulse);
+      if (bpm === undefined) {
+        return undefined;
+      }
+      return {
+        occurredAt: entry.occurredAt,
+        label: formatChartLabel(entry.occurredAt),
+        bpm,
+      };
+    })
+    .filter((point): point is HeartRatePoint => point !== undefined)
     .sort((left, right) => left.occurredAt - right.occurredAt);
 }
 
@@ -509,8 +577,9 @@ function buildMetricStats(
   cognitiveType: CognitiveTrendType,
   bpData: BloodPressurePoint[],
   weightData: WeightPoint[],
+  heartRateData: HeartRatePoint[],
   cognitiveData: CognitiveSeries,
-): StatRow[] {
+): SummaryStat[] {
   if (metricType === "blood-pressure") {
     const systolicValues = bpData.map((point) => point.systolic);
     const diastolicValues = bpData.map((point) => point.diastolic);
@@ -537,6 +606,25 @@ function buildMetricStats(
             : "—",
       },
       { label: "Entries", value: String(bpData.length) },
+    ];
+  }
+
+  if (metricType === "heart-rate") {
+    const values = heartRateData.map((point) => point.bpm);
+    return [
+      {
+        label: "Average",
+        value: values.length > 0 ? `${Math.round(avg(values))} bpm` : "—",
+      },
+      {
+        label: "Lowest",
+        value: values.length > 0 ? `${Math.round(min(values))} bpm` : "—",
+      },
+      {
+        label: "Highest",
+        value: values.length > 0 ? `${Math.round(max(values))} bpm` : "—",
+      },
+      { label: "Readings", value: String(values.length) },
     ];
   }
 

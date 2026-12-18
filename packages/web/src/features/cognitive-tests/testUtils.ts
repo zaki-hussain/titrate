@@ -1,7 +1,4 @@
-import { createElement, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { createEntry } from "@/db/operations";
-import styles from "@/features/cognitive-tests/testUtils.module.css";
-import type { CognitiveTestData } from "@/types/metrics";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 export enum TestState {
   IDLE = "IDLE",
@@ -284,69 +281,4 @@ export function zScore(p: number): number {
     t -
     (c0 + c1 * t + c2 * t * t) / (1 + d1 * t + d2 * t * t + d3 * t * t * t)
   );
-}
-
-interface CountdownOverlayProps {
-  open: boolean;
-  from?: number;
-  onComplete: () => void;
-  label?: string;
-}
-
-export function CountdownOverlay({
-  open,
-  from = 3,
-  onComplete,
-  label = "Starting in",
-}: CountdownOverlayProps) {
-  const [remaining, setRemaining] = useState(from);
-
-  useEffect(() => {
-    if (!open) {
-      setRemaining(from);
-      return undefined;
-    }
-
-    setRemaining(from);
-    const intervalId = window.setInterval(() => {
-      setRemaining((current) => {
-        if (current <= 1) {
-          window.clearInterval(intervalId);
-          onComplete();
-          return 1;
-        }
-        return current - 1;
-      });
-    }, 1000);
-
-    return () => {
-      window.clearInterval(intervalId);
-    };
-  }, [from, onComplete, open]);
-
-  if (!open) {
-    return null;
-  }
-
-  return createElement(
-    "div",
-    { className: styles.countdownOverlay, role: "status", "aria-live": "polite" },
-    createElement(
-      "div",
-      { className: styles.countdownContent },
-      createElement("p", { className: styles.countdownLabel }, label),
-      createElement("p", { className: styles.countdownValue }, String(remaining)),
-    ),
-  );
-}
-
-export async function saveCognitiveTestResult(
-  result: CognitiveTestData,
-  occurredAt = Date.now(),
-): Promise<void> {
-  await createEntry({
-    type: "cognitive-test",
-    occurredAt,
-    data: { ...result },
-  });
 }

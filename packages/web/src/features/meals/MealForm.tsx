@@ -1,8 +1,8 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
-import { Button } from "@/components/Button/Button";
-import { Input } from "@/components/Input/Input";
-import { Select } from "@/components/Select/Select";
+import { Button } from "@/components/ui";
+import { Input } from "@/components/ui";
+import { Select } from "@/components/ui";
 import { useMealTemplates } from "@/db/hooks";
 import { createEntry, createMealTemplate } from "@/db/operations";
 import type { MealTemplate } from "@/types/metrics";

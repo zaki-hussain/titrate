@@ -187,6 +187,37 @@ export function computeReferencePeak(
 }
 
 /**
+ * Peak concentration reached by a single dose taken in isolation.
+ *
+ * Used as the normalisation reference for the curve, so that a dose change is
+ * visible as a change in curve height. Normalising against each day's own peak
+ * would instead flatten every day to 1.0 and hide the thing being titrated.
+ */
+export function computeSingleDosePeak(
+  drug: Drug,
+  doseMg: number,
+  withFood = false,
+): number {
+  if (!Number.isFinite(doseMg) || doseMg <= 0) {
+    return 0;
+  }
+
+  const reference: DoseEvent = { time: 0, doseMg, withFood };
+  const windowEnd = REFERENCE_PEAK_WINDOW_HOURS * MS_PER_HOUR;
+  let peak = 0;
+
+  for (
+    let pointTime = 0;
+    pointTime <= windowEnd;
+    pointTime += DEFAULT_CURVE_RESOLUTION_MS
+  ) {
+    peak = Math.max(peak, computeTotalConcentration(pointTime, [reference], drug));
+  }
+
+  return peak;
+}
+
+/**
  * Derives k_a from t_peak and k_el via Newton-Raphson with bisection fallback.
  */
 export function deriveKaFromTpeak(tPeakHr: number, kEl: number): number {

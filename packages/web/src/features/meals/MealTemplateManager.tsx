@@ -1,10 +1,10 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { ArrowLeft } from "lucide-react";
 import { Link } from "react-router-dom";
-import { Button } from "@/components/Button/Button";
-import { Card } from "@/components/Card/Card";
-import { ConfirmModal } from "@/components/ConfirmModal/ConfirmModal";
-import { Input } from "@/components/Input/Input";
+import { Button } from "@/components/ui";
+import { Card } from "@/components/ui";
+import { ConfirmDialog } from "@/components/ui";
+import { Input } from "@/components/ui";
 import { useMealTemplates } from "@/db/hooks";
 import {
   createMealTemplate,
@@ -111,7 +111,6 @@ export function MealTemplateManager() {
 
       <header className={styles.header}>
         <h2 className={styles.title}>Meal Templates</h2>
-        <p className={styles.subtitle}>Save frequently eaten meals for faster logging.</p>
       </header>
 
       <Card className={styles.card}>
@@ -193,7 +192,7 @@ export function MealTemplateManager() {
         </form>
       </Card>
 
-      <ConfirmModal
+      <ConfirmDialog
         open={Boolean(templateToDelete)}
         title="Delete meal template?"
         description={

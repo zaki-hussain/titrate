@@ -1,96 +1,173 @@
+/*
+ * Design tokens.
+ *
+ * Dark is the default theme; `[data-theme="light"]` overrides the surface and
+ * text ramps only. Accent colour is overridden at runtime by theme.ts, so every
+ * accent-dependent value is derived from --color-accent where possible.
+ */
+
 :root {
-  /* Backgrounds */
-  --color-bg-primary: #0f0f0f;
-  --color-bg-secondary: #1a1a1a;
-  --color-bg-tertiary: #252525;
-  --color-bg-elevated: #2a2a2a;
+  color-scheme: dark;
 
-  /* Text */
-  --color-text-primary: #f0f0f0;
-  --color-text-secondary: #a0a0a0;
-  --color-text-muted: #606060;
+  /* ---- Surfaces: a 5-step ramp from app background to the most raised layer */
+  --color-bg-primary: #0c0d10;
+  --color-bg-secondary: #141519;
+  --color-bg-tertiary: #1b1d22;
+  --color-bg-elevated: #24262c;
+  --color-bg-raised: #2d3037;
+  --color-bg-inset: #0a0b0d;
 
-  /* Accent */
-  --color-accent: #6c8cbf;
-  --color-accent-hover: #7d9dcf;
-  --color-accent-muted: rgba(108, 140, 191, 0.15);
+  /* ---- Text: three weights of emphasis, plus one for text on accent fills */
+  --color-text-primary: #f1f2f4;
+  --color-text-secondary: #a4a9b2;
+  --color-text-muted: #71767f;
+  --color-text-inverse: #0c0d10;
+
+  /* ---- Accent
+   * Two tones, because one cannot do both jobs on a dark background: a fill
+   * deep enough to carry white text (4.8:1), and a lighter tone for accent
+   * text and icons sitting on dark surfaces (7.6:1). Using the fill colour as
+   * text, or the text colour as a fill, fails contrast either way. */
+  --color-accent: #3d6fd4;
+  --color-accent-hover: #4d7de0;
+  --color-accent-fg: #7ea2e8;
+  --color-accent-muted: rgba(61, 111, 212, 0.18);
+  --color-accent-subtle: rgba(61, 111, 212, 0.09);
   --color-accent-text: #ffffff;
 
-  /* Semantic */
-  --color-danger: #c45050;
-  --color-danger-muted: rgba(196, 80, 80, 0.15);
-  --color-success: #50a060;
-  --color-success-muted: rgba(80, 160, 96, 0.15);
-  --color-warning: #c4a050;
-  --color-warning-muted: rgba(196, 160, 80, 0.15);
+  /* ---- Semantic */
+  --color-danger: #d16060;
+  --color-danger-hover: #dd7272;
+  --color-danger-muted: rgba(209, 96, 96, 0.16);
+  --color-success: #58ab6c;
+  --color-success-muted: rgba(88, 171, 108, 0.16);
+  --color-warning: #c9a254;
+  --color-warning-muted: rgba(201, 162, 84, 0.16);
 
-  /* Borders */
-  --color-border: #2a2a2a;
+  /* ---- Lines */
+  --color-border: #262930;
+  --color-border-subtle: #1c1f24;
+  --color-border-strong: #383c45;
   --color-border-focus: var(--color-accent);
-  --color-overlay: rgba(0, 0, 0, 0.6);
+  --color-overlay: rgba(6, 7, 9, 0.72);
 
-  /* Typography */
-  --font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
-    "Helvetica Neue", Arial, sans-serif;
-  --font-mono: "SF Mono", "Fira Code", "Fira Mono", Menlo, monospace;
+  /* ---- Typography */
+  --font-family:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue",
+    Arial, sans-serif;
+  --font-mono:
+    "SF Mono", "Fira Code", "Fira Mono", ui-monospace, Menlo, monospace;
+
   --font-size-xs: 0.75rem;
-  --font-size-sm: 0.875rem;
-  --font-size-base: 1rem;
+  --font-size-sm: 0.8125rem;
+  --font-size-base: 0.9375rem;
+  --font-size-md: 1rem;
   --font-size-lg: 1.125rem;
-  --font-size-xl: 1.375rem;
-  --font-size-2xl: 1.75rem;
+  --font-size-xl: 1.3125rem;
+  --font-size-2xl: 1.625rem;
+  --font-size-3xl: 2rem;
+  --font-size-display: 2.75rem;
+
   --font-weight-normal: 400;
   --font-weight-medium: 500;
-  --font-weight-bold: 600;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+
   --line-height-tight: 1.2;
-  --line-height-normal: 1.5;
+  --line-height-snug: 1.35;
+  --line-height-normal: 1.55;
   --line-height-relaxed: 1.7;
 
-  /* Spacing */
+  --letter-spacing-tight: -0.015em;
+  --letter-spacing-wide: 0.04em;
+
+  /* ---- Spacing (4px base) */
+  --space-0-5: 2px;
   --space-1: 4px;
+  --space-1-5: 6px;
   --space-2: 8px;
   --space-3: 12px;
   --space-4: 16px;
   --space-5: 20px;
   --space-6: 24px;
+  --space-7: 28px;
   --space-8: 32px;
   --space-10: 40px;
   --space-12: 48px;
   --space-14: 56px;
   --space-16: 64px;
-  --size-touch-target: 44px;
+  --space-20: 80px;
 
-  /* Radius */
+  /* ---- Sizing */
+  --size-touch-target: 44px;
+  --size-control-sm: 32px;
+  --size-control-md: 40px;
+  --size-control-lg: 48px;
+  --size-content-max: 60rem;
+  --size-nav-width: 15rem;
+  --size-header-height: 56px;
+  --size-bottom-nav-height: 60px;
+
+  /* ---- Radius */
   --radius-sm: 6px;
   --radius-md: 10px;
   --radius-lg: 14px;
+  --radius-xl: 20px;
   --radius-full: 9999px;
 
-  /* Shadows */
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
-  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.4);
-  --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.5);
+  /* ---- Shadows */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.55);
+  --shadow-focus: 0 0 0 3px var(--color-accent-muted);
 
-  /* Motion */
-  --transition-fast: 100ms ease;
-  --transition-normal: 200ms ease;
-  --transition-slow: 300ms ease;
+  /* ---- Motion */
+  --transition-fast: 110ms cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-normal: 180ms cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-slow: 280ms cubic-bezier(0.4, 0, 0.2, 1);
   --focus-ring-width: 2px;
   --focus-ring-offset: 2px;
+
+  /* ---- Layout safe areas (PWA on notched phones) */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
 }
 
 [data-theme="light"] {
-  --color-bg-primary: #f8f8f8;
+  color-scheme: light;
+
+  --color-bg-primary: #f6f7f9;
   --color-bg-secondary: #ffffff;
-  --color-bg-tertiary: #f0f0f0;
-  --color-bg-elevated: #e8e8e8;
-  --color-text-primary: #1a1a1a;
-  --color-text-secondary: #5a5a5a;
-  --color-text-muted: #999999;
-  --color-accent: #4a6fa5;
-  --color-accent-hover: #3d5f8f;
-  --color-accent-muted: rgba(74, 111, 165, 0.12);
-  --color-accent-text: #ffffff;
-  --color-border: #e0e0e0;
-  --color-border-focus: var(--color-accent);
+  --color-bg-tertiary: #f0f2f5;
+  --color-bg-elevated: #e7eaef;
+  --color-bg-raised: #dde1e8;
+  --color-bg-inset: #eceef2;
+
+  --color-text-primary: #15171c;
+  --color-text-secondary: #555c68;
+  --color-text-muted: #878e9b;
+  --color-text-inverse: #ffffff;
+
+  --color-accent: #2f5fb8;
+  --color-accent-hover: #27509e;
+  --color-accent-fg: #2b57a8;
+  --color-accent-muted: rgba(47, 95, 184, 0.12);
+  --color-accent-subtle: rgba(47, 95, 184, 0.06);
+
+  --color-danger: #b84a4a;
+  --color-danger-hover: #a13f3f;
+  --color-danger-muted: rgba(184, 74, 74, 0.12);
+  --color-success: #3d8a52;
+  --color-success-muted: rgba(61, 138, 82, 0.12);
+  --color-warning: #9a7527;
+  --color-warning-muted: rgba(154, 117, 39, 0.14);
+
+  --color-border: #dfe3e9;
+  --color-border-subtle: #ebeef2;
+  --color-border-strong: #c3cad4;
+  --color-overlay: rgba(23, 26, 31, 0.4);
+
+  --shadow-sm: 0 1px 2px rgba(20, 24, 31, 0.07);
+  --shadow-md: 0 4px 16px rgba(20, 24, 31, 0.1);
+  --shadow-lg: 0 16px 40px rgba(20, 24, 31, 0.14);
 }

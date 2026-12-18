@@ -1,252 +1,213 @@
 import { useMemo } from "react";
-import { Brain } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { Button } from "@/components/Button/Button";
-import { Card } from "@/components/Card/Card";
-import { useEntries } from "@/db/hooks";
-import type {
-  CognitiveTestData,
-  Entry,
-} from "@/types/metrics";
-import styles from "@/features/cognitive-tests/CognitiveTestPage.module.css";
+import { Play, Zap } from "lucide-react";
+import {
+  Badge,
+  Button,
+  Card,
+  CardHeader,
+  PageHeader,
+} from "@/components/ui";
+import { useActiveRegimen, useEntries } from "@/db/hooks";
+import { summariseCognitiveResult } from "./results";
+import {
+  DAILY_BATTERY,
+  TEST_LIST,
+  type SupportedTestType,
+} from "./registry";
+import { useNow } from "@/hooks/useNow";
+import { formatRelative } from "@/utils/time";
+import type { Entry } from "@/types/metrics";
+import styles from "./CognitiveTestPage.module.css";
 
-type SupportedTestType = "reaction_time" | "n_back" | "trail_making" | "digit_span";
-
-interface TestCardDefinition {
-  testType: SupportedTestType;
+interface TestCard {
+  type: SupportedTestType;
   title: string;
+  measures: string;
+  durationLabel: string;
+  cadence: "daily" | "weekly" | "occasional";
+  lastLine?: string;
+  lastAt?: number;
+  history: number[];
+  lowerIsBetter: boolean;
 }
-
-interface TestCardData extends TestCardDefinition {
-  summary: string;
-  lastTestedLabel: string;
-  sparklineValues: number[];
-}
-
-const TEST_CARD_DEFINITIONS: TestCardDefinition[] = [
-  { testType: "reaction_time", title: "Reaction Time" },
-  { testType: "n_back", title: "N-Back" },
-  { testType: "trail_making", title: "Trail Making" },
-  { testType: "digit_span", title: "Digit Span" },
-];
-
-const RUN_ALL_SEQUENCE: SupportedTestType[] = [
-  "reaction_time",
-  "n_back",
-  "trail_making",
-  "digit_span",
-];
 
 export function CognitiveTestPage() {
   const navigate = useNavigate();
+  const now = useNow(60_000);
   const entries = useEntries("cognitive-test");
+  const regimen = useActiveRegimen();
 
-  const testCards = useMemo(() => buildTestCards(entries), [entries]);
+  const cards = useMemo(() => buildCards(entries), [entries]);
 
-  const runAll = () => {
-    const params = new URLSearchParams();
-    params.set("queue", RUN_ALL_SEQUENCE.join(","));
-    params.set("from", "run-all");
-    navigate(`/tests/${RUN_ALL_SEQUENCE[0]}?${params.toString()}`);
+  const startQueue = (types: SupportedTestType[]) => {
+    if (types.length === 0) {
+      return;
+    }
+    const params = new URLSearchParams({ queue: types.join(",") });
+    navigate(`/tests/${types[0]}?${params.toString()}`);
   };
 
   return (
-    <section className={styles.page}>
-      <header className={styles.header}>
-        <h2 className={styles.title}>Cognitive Tests</h2>
-        <p className={styles.subtitle}>Track attention, working memory, and processing speed.</p>
-      </header>
+    <div className={styles.page}>
+      <PageHeader
+        title="Tests"
+        meta={
+          regimen
+            ? "Run at the same point after a dose each time"
+            : "Set up your medication to track dose timing"
+        }
+      />
 
-      <Button className={styles.runAllButton} onClick={runAll}>
-        Run All Tests
-      </Button>
+      <Card padding="lg" className={styles.batteryCard}>
+        <CardHeader
+          title="Daily check"
+          meta="Reaction time · 3 min"
+          action={<Badge tone="accent">Recommended</Badge>}
+        />
+        <p className={styles.batteryText}>
+          Responds most to a dose change, least to practice.
+        </p>
+        <Button
+          size="lg"
+          fullWidth
+          icon={<Zap size={18} />}
+          onClick={() => startQueue(DAILY_BATTERY)}
+        >
+          Start daily check
+        </Button>
+      </Card>
 
-      <div className={styles.cardsGrid}>
-        {testCards.map((card) => (
-          <Card key={card.testType} className={styles.testCard}>
-            <div className={styles.testCardHeader}>
-              <h3 className={styles.testName}>{card.title}</h3>
-              <Brain size={20} aria-hidden="true" />
-            </div>
+      <section className={styles.listSection} aria-labelledby="all-tests">
+        <h3 id="all-tests" className={styles.listTitle}>
+          All tests
+        </h3>
+        <div className={styles.list}>
+          {cards.map((card) => (
+            <Card key={card.type} className={styles.testCard}>
+              <div className={styles.testHead}>
+                <div className={styles.testText}>
+                  <span className={styles.testTitle}>
+                    {card.title}
+                    <CadenceBadge cadence={card.cadence} />
+                  </span>
+                  <span className={styles.testMeasures}>
+                    {card.measures} · {card.durationLabel}
+                  </span>
+                </div>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  icon={<Play size={14} />}
+                  onClick={() => navigate(`/tests/${card.type}`)}
+                >
+                  Start
+                </Button>
+              </div>
 
-            <p className={styles.testSummary}>{card.summary}</p>
-            <Sparkline values={card.sparklineValues} />
-            <p className={styles.testMeta}>{card.lastTestedLabel}</p>
-
-            <Button
-              className={styles.startButton}
-              onClick={() => navigate(`/tests/${card.testType}`)}
-            >
-              Start
-            </Button>
-          </Card>
-        ))}
-      </div>
-    </section>
+              <div className={styles.testFoot}>
+                {card.history.length >= 2 ? (
+                  <Sparkline
+                    values={card.history}
+                    lowerIsBetter={card.lowerIsBetter}
+                  />
+                ) : null}
+                <span className={styles.testLast}>
+                  {card.lastLine && card.lastAt !== undefined
+                    ? `${card.lastLine} · ${formatRelative(card.lastAt, now)}`
+                    : "Not run yet"}
+                </span>
+              </div>
+            </Card>
+          ))}
+        </div>
+      </section>
+    </div>
   );
 }
 
-function buildTestCards(entries: Entry[]): TestCardData[] {
-  const typedEntries = entries
-    .map(toCognitiveEntry)
-    .filter((entry): entry is CognitiveEntrySnapshot => Boolean(entry));
+function CadenceBadge({ cadence }: { cadence: TestCard["cadence"] }) {
+  if (cadence === "daily") {
+    return <Badge tone="accent">Daily</Badge>;
+  }
+  if (cadence === "weekly") {
+    return <Badge>Weekly</Badge>;
+  }
+  return <Badge>Occasional</Badge>;
+}
 
-  return TEST_CARD_DEFINITIONS.map((definition) => {
-    const testEntries = typedEntries.filter(
-      (entry) => entry.data.testType === definition.testType,
-    );
-    const latest = testEntries[0];
-    const sparklineValues = testEntries
-      .slice(0, 8)
-      .map((entry) => valueForSparkline(entry.data))
+function buildCards(entries: Entry[]): TestCard[] {
+  return TEST_LIST.map((definition) => {
+    const matching = entries
+      .filter((entry) => {
+        const data = entry.data as Record<string, unknown>;
+        return data?.testType === definition.type;
+      })
+      .slice(0, 10);
+
+    const latest = matching[0];
+    const summary = latest ? summariseCognitiveResult(latest.data) : undefined;
+
+    const history = matching
+      .map((entry) => summariseCognitiveResult(entry.data)?.trendValue)
       .filter((value): value is number => value !== undefined)
       .reverse();
 
     return {
-      ...definition,
-      summary: latest ? summaryForResult(latest.data) : "Not yet tested",
-      lastTestedLabel: latest
-        ? `Last tested ${formatRelativeTime(latest.occurredAt)}`
-        : "Last tested: never",
-      sparklineValues,
+      type: definition.type,
+      title: definition.title,
+      measures: definition.measures,
+      durationLabel: definition.durationLabel,
+      cadence: definition.cadence,
+      lastLine: summary?.line,
+      lastAt: latest?.occurredAt,
+      history,
+      lowerIsBetter: definition.lowerIsBetter,
     };
   });
 }
 
-interface CognitiveEntrySnapshot {
-  id: string;
-  occurredAt: number;
-  data: CognitiveTestData;
-}
-
-function toCognitiveEntry(entry: Entry): CognitiveEntrySnapshot | undefined {
-  if (entry.type !== "cognitive-test") {
-    return undefined;
-  }
-
-  const parsed = parseCognitiveTestData(entry.data);
-  if (!parsed) {
-    return undefined;
-  }
-
-  return {
-    id: entry.id,
-    occurredAt: entry.occurredAt,
-    data: parsed,
-  };
-}
-
-function parseCognitiveTestData(value: unknown): CognitiveTestData | undefined {
-  if (!value || typeof value !== "object") {
-    return undefined;
-  }
-
-  const data = value as Record<string, unknown>;
-  const testType = data.testType;
-  if (
-    testType === "reaction_time" ||
-    testType === "n_back" ||
-    testType === "trail_making" ||
-    testType === "digit_span"
-  ) {
-    return data as unknown as CognitiveTestData;
-  }
-
-  return undefined;
-}
-
-function summaryForResult(result: CognitiveTestData): string {
-  if (result.testType === "reaction_time") {
-    const cv = Number.isFinite(result.cv) ? result.cv.toFixed(2) : "—";
-    return `Median ${Math.round(result.medianRtMs)} ms · CV ${cv}`;
-  }
-
-  if (result.testType === "n_back") {
-    const accuracyPercent = Math.round(result.accuracy * 100);
-    return `d' ${result.dPrime.toFixed(2)} · ${accuracyPercent}% accuracy`;
-  }
-
-  if (result.testType === "trail_making") {
-    return `Part ${result.part} · ${Math.round(result.completionTimeMs / 1000)}s · Errors ${result.errorCount}`;
-  }
-
-  return `${capitalize(result.mode)} max span ${result.maxSpan}`;
-}
-
-function valueForSparkline(result: CognitiveTestData): number | undefined {
-  if (result.testType === "reaction_time") {
-    return result.medianRtMs;
-  }
-  if (result.testType === "n_back") {
-    return result.dPrime;
-  }
-  if (result.testType === "trail_making") {
-    return result.completionTimeMs / 1000;
-  }
-  if (result.testType === "digit_span") {
-    return result.maxSpan;
-  }
-  return undefined;
-}
-
-function formatRelativeTime(timestamp: number): string {
-  const deltaMs = Date.now() - timestamp;
-  const dayMs = 24 * 60 * 60 * 1000;
-  const hourMs = 60 * 60 * 1000;
-  if (deltaMs < hourMs) {
-    return "less than an hour ago";
-  }
-  if (deltaMs < dayMs) {
-    const hours = Math.max(1, Math.round(deltaMs / hourMs));
-    return `${hours} hour${hours === 1 ? "" : "s"} ago`;
-  }
-  const days = Math.max(1, Math.round(deltaMs / dayMs));
-  return `${days} day${days === 1 ? "" : "s"} ago`;
-}
-
-function capitalize(value: string): string {
-  return value.length === 0 ? value : `${value[0].toUpperCase()}${value.slice(1)}`;
-}
-
 interface SparklineProps {
   values: number[];
+  lowerIsBetter: boolean;
 }
 
-function Sparkline({ values }: SparklineProps) {
-  const width = 100;
-  const height = 24;
-  const baseline = `M0 ${height / 2} L${width} ${height / 2}`;
-  const path = useMemo(() => buildSparklinePath(values, width, height), [values]);
+function Sparkline({ values, lowerIsBetter }: SparklineProps) {
+  const width = 64;
+  const height = 20;
+
+  const path = useMemo(() => {
+    const min = Math.min(...values);
+    const max = Math.max(...values);
+    const spread = max - min || 1;
+
+    return values
+      .map((value, index) => {
+        const x = (index / (values.length - 1)) * width;
+        const y = height - ((value - min) / spread) * height;
+        return `${index === 0 ? "M" : "L"}${x.toFixed(1)} ${y.toFixed(1)}`;
+      })
+      .join(" ");
+  }, [values]);
+
+  // Compare the latest against the previous session, in the direction that
+  // counts as better for this test.
+  const latest = values[values.length - 1]!;
+  const previous = values[values.length - 2]!;
+  const improved = lowerIsBetter ? latest < previous : latest > previous;
 
   return (
     <svg
       className={styles.sparkline}
       viewBox={`0 0 ${width} ${height}`}
       role="img"
-      aria-label="Recent sessions sparkline"
+      aria-label={`Last ${values.length} sessions`}
+      preserveAspectRatio="none"
     >
-      <path className={styles.sparklineBase} d={baseline} />
-      {path ? <path className={styles.sparklineLine} d={path} /> : null}
+      <path
+        d={path}
+        className={improved ? styles.sparklineGood : styles.sparklineBad}
+      />
     </svg>
   );
 }
-
-function buildSparklinePath(values: number[], width: number, height: number): string | undefined {
-  if (values.length < 2) {
-    return undefined;
-  }
-
-  const minValue = Math.min(...values);
-  const maxValue = Math.max(...values);
-  const spread = maxValue - minValue || 1;
-
-  return values
-    .map((value, index) => {
-      const x = (index / (values.length - 1)) * width;
-      const normalizedY = (value - minValue) / spread;
-      const y = height - normalizedY * height;
-      return `${index === 0 ? "M" : "L"}${x.toFixed(2)} ${y.toFixed(2)}`;
-    })
-    .join(" ");
-}
-

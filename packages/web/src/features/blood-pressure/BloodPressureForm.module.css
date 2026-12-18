@@ -4,11 +4,6 @@
   gap: var(--space-4);
 }
 
-.grid {
-  display: grid;
-  gap: var(--space-3);
-}
-
 @media (min-width: 640px) {
   .grid {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);

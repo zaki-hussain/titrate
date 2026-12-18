@@ -4,143 +4,107 @@
   gap: var(--space-4);
 }
 
-.title {
-  font-size: var(--font-size-xl);
-  font-weight: var(--font-weight-bold);
-  line-height: var(--line-height-tight);
-  color: var(--color-text-primary);
-}
-
-.card {
+.fields {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
 }
 
-.sectionTitle {
-  font-size: var(--font-size-lg);
-  font-weight: var(--font-weight-medium);
-  color: var(--color-text-primary);
-}
-
-.fieldRow {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: var(--space-3);
-}
-
 .fieldLabel {
-  color: var(--color-text-secondary);
   font-size: var(--font-size-sm);
-  line-height: var(--line-height-normal);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-secondary);
 }
 
-.compactSelectWrap {
-  max-width: 220px;
-}
+/* ---- Navigation list */
 
-.accentOptions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-}
-
-.accentButton {
-  width: var(--space-6);
-  height: var(--space-6);
-  border-radius: var(--radius-full);
-  border: 1px solid var(--color-border);
-  background-color: var(--swatch-color);
-  transition:
-    transform var(--transition-fast),
-    border-color var(--transition-fast),
-    box-shadow var(--transition-fast);
-  cursor: pointer;
-}
-
-.accentButton:hover {
-  transform: scale(1.05);
-}
-
-.accentButton:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: var(--space-1);
-}
-
-.accentButtonActive {
-  border-color: var(--color-text-primary);
-  box-shadow: 0 0 0 var(--space-1) var(--color-accent-muted);
-}
-
-.weightControls {
-  display: flex;
-  gap: var(--space-2);
-}
-
-.dataManagementList {
+.navList {
   display: flex;
   flex-direction: column;
-  gap: 0;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  overflow: hidden;
 }
 
-.settingsLink {
+.navRow {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  min-height: var(--size-touch-target);
-  padding: 0 var(--space-4);
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
   color: var(--color-text-primary);
-  font-size: var(--font-size-base);
-  line-height: var(--line-height-normal);
   text-decoration: none;
-  background-color: var(--color-bg-secondary);
-  border-bottom: 1px solid var(--color-border);
   transition: background-color var(--transition-fast);
-  width: 100%;
 }
 
-.settingsLink:last-child {
-  border-bottom: none;
+.navRow + .navRow {
+  border-top: 1px solid var(--color-border-subtle);
 }
 
-.settingsLink:hover {
-  background-color: var(--color-bg-elevated);
+.navRow:hover {
+  background-color: var(--color-bg-tertiary);
 }
 
-.settingsLink:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: var(--space-1);
+.navRow:first-child {
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
 }
 
-.settingsChevron {
+.navRow:last-child {
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+}
+
+.navIcon {
+  flex-shrink: 0;
   color: var(--color-text-muted);
 }
 
-.aboutGrid {
-  display: grid;
-  gap: var(--space-3);
+.navText {
+  flex: 1;
+  min-width: 0;
 }
 
-.aboutRow {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: var(--space-3);
-}
-
-.aboutLabel {
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-sm);
-  line-height: var(--line-height-normal);
-}
-
-.aboutValue {
-  color: var(--color-text-primary);
+.navLabel {
+  display: block;
   font-size: var(--font-size-base);
-  font-family: var(--font-mono);
-  line-height: var(--line-height-normal);
+  font-weight: var(--font-weight-medium);
+}
+
+.navMeta {
+  display: block;
+  margin-top: var(--space-0-5);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.navChevron {
+  flex-shrink: 0;
+  color: var(--color-text-muted);
+}
+
+/* ---- Accent swatches */
+
+.accentField {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.accents {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.accent {
+  width: var(--space-8);
+  height: var(--space-8);
+  border-radius: var(--radius-full);
+  background-color: var(--swatch);
+  border: 2px solid transparent;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.2);
+  transition: transform var(--transition-fast);
+}
+
+.accent:hover {
+  transform: scale(1.08);
+}
+
+.accentActive {
+  border-color: var(--color-text-primary);
 }

@@ -7,6 +7,7 @@ import type {
   MedicationCatalogDosage,
   MedicationCatalogType,
   MetricTypeDefinition,
+  Regimen,
 } from "@/types/metrics";
 import type { SettingRecord } from "@/types/settings";
 
@@ -18,6 +19,7 @@ export class TitrateDatabase extends Dexie {
   medCatalogDosages!: Table<MedicationCatalogDosage, string>;
   customDrugs!: Table<Drug, string>;
   mealTemplates!: Table<MealTemplate, string>;
+  regimens!: Table<Regimen, string>;
   settings!: Table<SettingRecord, string>;
 
   constructor() {
@@ -40,6 +42,19 @@ export class TitrateDatabase extends Dexie {
       medCatalogDosages: "id, brandId, sortOrder",
       customDrugs: "id, molecule, releaseType",
       mealTemplates: "id, name",
+      settings: "key",
+    });
+
+    // v3 adds regimens: the dated record of which drug and dose is current.
+    this.version(3).stores({
+      entries: "id, type, occurredAt, [type+occurredAt], createdAt, updatedAt",
+      metricTypes: "id, builtIn",
+      medCatalogTypes: "id, sortOrder",
+      medCatalogBrands: "id, typeId, sortOrder",
+      medCatalogDosages: "id, brandId, sortOrder",
+      customDrugs: "id, molecule, releaseType",
+      mealTemplates: "id, name",
+      regimens: "id, drugId, startedAt",
       settings: "key",
     });
   }

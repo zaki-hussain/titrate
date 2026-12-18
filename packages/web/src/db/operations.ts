@@ -9,6 +9,7 @@ import type {
   MedicationCatalogType,
   MedicationDoseUnit,
   MedicationRoute,
+  Regimen,
 } from "@/types/metrics";
 import type { ProfileSettings, SettingRecord } from "@/types/settings";
 
@@ -237,6 +238,97 @@ export async function updateMealTemplate(
 
 export async function deleteMealTemplate(id: string): Promise<void> {
   await db.mealTemplates.delete(id);
+}
+
+type NewRegimenInput = Omit<
+  Regimen,
+  "id" | "createdAt" | "updatedAt" | "endedAt"
+>;
+type RegimenUpdateInput = Partial<Omit<Regimen, "id" | "createdAt">>;
+
+/**
+ * Opens a new regimen and closes whichever one was open.
+ *
+ * The outgoing regimen ends at the moment the new one starts, so the history
+ * has no gap and no overlap. Both writes happen in one transaction: there must
+ * never be two open regimens, because "what am I currently taking" has one
+ * answer.
+ */
+export async function startRegimen(input: NewRegimenInput): Promise<Regimen> {
+  const now = Date.now();
+  const regimen: Regimen = {
+    ...input,
+    id: uuidv4(),
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  await db.transaction("rw", db.regimens, async () => {
+    const open = await db.regimens
+      .filter((candidate) => candidate.endedAt === undefined)
+      .toArray();
+
+    await Promise.all(
+      open.map((candidate) =>
+        db.regimens.update(candidate.id, {
+          // Guard against a backdated start closing a regimen before it began.
+          endedAt: Math.max(candidate.startedAt, regimen.startedAt),
+          updatedAt: now,
+        }),
+      ),
+    );
+
+    await db.regimens.add(regimen);
+  });
+
+  return regimen;
+}
+
+/** Stops the regimen without starting a replacement. */
+export async function endRegimen(
+  id: string,
+  endedAt = Date.now(),
+): Promise<void> {
+  const regimen = await db.regimens.get(id);
+  if (!regimen) {
+    return;
+  }
+
+  await db.regimens.update(id, {
+    endedAt: Math.max(regimen.startedAt, endedAt),
+    updatedAt: Date.now(),
+  });
+}
+
+/** Reopens a regimen, closing any other that is open. */
+export async function resumeRegimen(id: string): Promise<void> {
+  const now = Date.now();
+
+  await db.transaction("rw", db.regimens, async () => {
+    const open = await db.regimens
+      .filter((candidate) => candidate.endedAt === undefined && candidate.id !== id)
+      .toArray();
+
+    await Promise.all(
+      open.map((candidate) =>
+        db.regimens.update(candidate.id, { endedAt: now, updatedAt: now }),
+      ),
+    );
+
+    await db.regimens.update(id, { endedAt: undefined, updatedAt: now });
+  });
+}
+
+/** Corrects a recorded regimen without creating a new period. */
+export async function updateRegimen(
+  id: string,
+  changes: RegimenUpdateInput,
+): Promise<void> {
+  await db.regimens.update(id, { ...changes, updatedAt: Date.now() });
+}
+
+export async function deleteRegimen(id: string): Promise<void> {
+  await db.regimens.delete(id);
 }
 
 export async function createCustomDrug(input: NewCustomDrugInput): Promise<Drug> {

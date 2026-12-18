@@ -1,246 +1,193 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Filter } from "lucide-react";
-import { EntryCard } from "@/components/EntryCard/EntryCard";
-import { Button } from "@/components/Button/Button";
-import { Card } from "@/components/Card/Card";
+import { useMemo, useState } from "react";
+import { Clock3 } from "lucide-react";
+import { EntryCard } from "@/components/entries/EntryCard";
+import {
+  Button,
+  ButtonLink,
+  Card,
+  EmptyState,
+  PageHeader,
+} from "@/components/ui";
 import { useEntries } from "@/db/hooks";
+import type { Entry } from "@/types/metrics";
+import { isSameDay, startOfDay } from "@/utils/time";
 import styles from "@/pages/HistoryPage.module.css";
 
 const PAGE_SIZE = 50;
-const DEFAULT_FILTER_TYPES = [
-  "medication",
-  "blood-pressure",
-  "heart-rate",
-  "weight",
-  "height",
-  "meal",
-  "note",
-  "cognitive-test",
-];
 
-const TYPE_LABELS: Record<string, string> = {
-  medication: "Medication",
-  "blood-pressure": "Blood Pressure",
-  "heart-rate": "Heart Rate",
-  weight: "Weight",
-  height: "Height",
-  meal: "Meal",
-  note: "Note",
-  "cognitive-test": "Cognitive Test",
-};
+const TYPE_FILTERS = [
+  { value: "medication", label: "Doses" },
+  { value: "cognitive-test", label: "Tests" },
+  { value: "blood-pressure", label: "Blood pressure" },
+  { value: "heart-rate", label: "Heart rate" },
+  { value: "meal", label: "Meals" },
+  { value: "weight", label: "Weight" },
+  { value: "height", label: "Height" },
+  { value: "note", label: "Notes" },
+] as const;
 
 export function HistoryPage() {
   const entries = useEntries();
-  const [isFilterOpen, setIsFilterOpen] = useState(false);
-  const [visiblePage, setVisiblePage] = useState(1);
-  const [selectedTypes, setSelectedTypes] = useState<string[]>([]);
-  const knownFilterTypesRef = useRef<Set<string>>(new Set(DEFAULT_FILTER_TYPES));
+  // Empty means everything: the page opens showing all of it, and filters
+  // narrow from there rather than being a prerequisite.
+  const [activeTypes, setActiveTypes] = useState<string[]>([]);
+  const [visiblePages, setVisiblePages] = useState(1);
 
-  const filterOptions = useMemo(() => {
-    const discoveredTypes = Array.from(new Set(entries.map((entry) => entry.type)));
-    const known = DEFAULT_FILTER_TYPES.filter((type) => discoveredTypes.includes(type));
-    const unknown = discoveredTypes.filter((type) => !DEFAULT_FILTER_TYPES.includes(type));
-    const allTypes = [...new Set([...known, ...DEFAULT_FILTER_TYPES, ...unknown])];
-    return allTypes.map((type) => ({
-      value: type,
-      label: TYPE_LABELS[type] ?? type,
-    }));
+  const availableFilters = useMemo(() => {
+    const present = new Set(entries.map((entry) => entry.type));
+    return TYPE_FILTERS.filter((filter) => present.has(filter.value));
   }, [entries]);
 
-  useEffect(() => {
-    for (const option of filterOptions) {
-      if (!knownFilterTypesRef.current.has(option.value)) {
-        knownFilterTypesRef.current.add(option.value);
-      }
-    }
-  }, [filterOptions]);
-
-  const selectedTypeKey = useMemo(
-    () => [...selectedTypes].sort((left, right) => left.localeCompare(right)).join("|"),
-    [selectedTypes],
+  const filtered = useMemo(
+    () =>
+      activeTypes.length === 0
+        ? entries
+        : entries.filter((entry) => activeTypes.includes(entry.type)),
+    [activeTypes, entries],
   );
 
-  useEffect(() => {
-    setVisiblePage(1);
-  }, [selectedTypeKey]);
-
-  const filteredEntries = useMemo(
-    () => entries.filter((entry) => selectedTypes.includes(entry.type)),
-    [entries, selectedTypes],
-  );
-  const visibleEntries = filteredEntries.slice(0, visiblePage * PAGE_SIZE);
-  const groups = groupEntriesByDay(visibleEntries);
-  const hasMore = visibleEntries.length < filteredEntries.length;
+  const visible = filtered.slice(0, visiblePages * PAGE_SIZE);
+  const groups = useMemo(() => groupByDay(visible), [visible]);
+  const hasMore = visible.length < filtered.length;
 
   const toggleType = (type: string) => {
-    setSelectedTypes((current) =>
+    setVisiblePages(1);
+    setActiveTypes((current) =>
       current.includes(type)
-        ? current.filter((selectedType) => selectedType !== type)
+        ? current.filter((item) => item !== type)
         : [...current, type],
     );
   };
 
   return (
-    <section className={styles.page}>
-      <header className={styles.header}>
-        <h2 className={styles.title}>History</h2>
-        <Button variant="secondary" onClick={() => setIsFilterOpen(true)}>
-          <span className={styles.filterButtonContent}>
-            <Filter size={16} aria-hidden="true" />
-            Filter
-          </span>
-        </Button>
-      </header>
+    <div className={styles.page}>
+      <PageHeader
+        title="History"
+        meta={
+          activeTypes.length === 0
+            ? `${entries.length} ${entries.length === 1 ? "entry" : "entries"}`
+            : `${filtered.length} of ${entries.length} entries`
+        }
+      />
 
-      <p className={styles.count}>
-        {filteredEntries.length} of {entries.length} entries
-      </p>
+      {availableFilters.length > 1 ? (
+        <div className={styles.filters} role="group" aria-label="Filter by type">
+          <button
+            type="button"
+            aria-pressed={activeTypes.length === 0}
+            className={`${styles.chip} ${
+              activeTypes.length === 0 ? styles.chipActive : ""
+            }`}
+            onClick={() => {
+              setActiveTypes([]);
+              setVisiblePages(1);
+            }}
+          >
+            All
+          </button>
+          {availableFilters.map((filter) => (
+            <button
+              key={filter.value}
+              type="button"
+              aria-pressed={activeTypes.includes(filter.value)}
+              className={`${styles.chip} ${
+                activeTypes.includes(filter.value) ? styles.chipActive : ""
+              }`}
+              onClick={() => toggleType(filter.value)}
+            >
+              {filter.label}
+            </button>
+          ))}
+        </div>
+      ) : null}
 
       {entries.length === 0 ? (
-        <Card className={styles.emptyCard}>
-          <h3 className={styles.emptyTitle}>No entries yet</h3>
-          <p className={styles.emptyText}>Add your first entry from the Log page.</p>
+        <Card>
+          <EmptyState
+            icon={<Clock3 size={22} aria-hidden="true" />}
+            title="Nothing logged yet"
+            action={<ButtonLink to="/log">Log an entry</ButtonLink>}
+          />
         </Card>
-      ) : selectedTypes.length === 0 ? (
-        <Card className={styles.emptyCard}>
-          <h3 className={styles.emptyTitle}>Choose data to view</h3>
-          <p className={styles.emptyText}>
-            Select one or more entry types with Filter before viewing history.
-          </p>
-          <Button variant="secondary" onClick={() => setIsFilterOpen(true)}>
-            <span className={styles.filterButtonContent}>
-              <Filter size={16} aria-hidden="true" />
-              Choose data types
-            </span>
-          </Button>
-        </Card>
-      ) : filteredEntries.length === 0 ? (
-        <Card className={styles.emptyCard}>
-          <h3 className={styles.emptyTitle}>No matching entries</h3>
-          <p className={styles.emptyText}>Try changing your metric filters.</p>
+      ) : filtered.length === 0 ? (
+        <Card>
+          <EmptyState
+            title="No entries of that type"
+            size="sm"
+            action={
+              <Button variant="secondary" onClick={() => setActiveTypes([])}>
+                Show all
+              </Button>
+            }
+          />
         </Card>
       ) : (
         <>
-          <div className={styles.groups}>
-            {groups.map((group) => (
-              <section key={group.key} className={styles.group}>
-                <h3 className={styles.groupTitle}>{group.label}</h3>
-                <div className={styles.groupEntries}>
-                  {group.entries.map((entry) => (
-                    <EntryCard key={entry.id} entry={entry} />
-                  ))}
-                </div>
-              </section>
-            ))}
-          </div>
+          {groups.map((group) => (
+            <section key={group.key} className={styles.group}>
+              <h3 className={styles.groupTitle}>{group.label}</h3>
+              <div className={styles.groupEntries}>
+                {group.entries.map((entry) => (
+                  <EntryCard key={entry.id} entry={entry} />
+                ))}
+              </div>
+            </section>
+          ))}
           {hasMore ? (
-            <Button fullWidth variant="secondary" onClick={() => setVisiblePage((page) => page + 1)}>
+            <Button
+              variant="secondary"
+              fullWidth
+              onClick={() => setVisiblePages((page) => page + 1)}
+            >
               Load more
             </Button>
           ) : null}
         </>
       )}
-
-      {isFilterOpen ? (
-        <div className={styles.filterOverlay} onClick={() => setIsFilterOpen(false)}>
-          <Card
-            className={styles.filterPanel}
-            onClick={(event) => event.stopPropagation()}
-            role="dialog"
-            aria-label="Filter history entries by metric type"
-          >
-            <h3 className={styles.filterTitle}>Filter by metric</h3>
-            <div className={styles.filterOptions}>
-              {filterOptions.map((option) => (
-                <label key={option.value} className={styles.filterOption}>
-                  <input
-                    className={styles.filterCheckbox}
-                    type="checkbox"
-                    checked={selectedTypes.includes(option.value)}
-                    onChange={() => toggleType(option.value)}
-                  />
-                  <span>{option.label}</span>
-                </label>
-              ))}
-            </div>
-            <Button fullWidth onClick={() => setIsFilterOpen(false)}>
-              Done
-            </Button>
-          </Card>
-        </div>
-      ) : null}
-    </section>
+    </div>
   );
 }
 
-interface EntryLike {
-  id: string;
-  occurredAt: number;
-}
-
-interface EntryGroup<TEntry> {
-  key: string;
+interface DayGroup {
+  key: number;
   label: string;
-  entries: TEntry[];
+  entries: Entry[];
 }
 
-function groupEntriesByDay<TEntry extends EntryLike>(entries: TEntry[]): EntryGroup<TEntry>[] {
-  const grouped = new Map<string, TEntry[]>();
+function groupByDay(entries: Entry[]): DayGroup[] {
+  const groups = new Map<number, Entry[]>();
 
   for (const entry of entries) {
-    const date = new Date(entry.occurredAt);
-    const key = formatDateKey(date);
-    const list = grouped.get(key) ?? [];
+    const key = startOfDay(entry.occurredAt);
+    const list = groups.get(key) ?? [];
     list.push(entry);
-    grouped.set(key, list);
+    groups.set(key, list);
   }
 
-  return Array.from(grouped.entries())
-    .sort(([left], [right]) => (left < right ? 1 : -1))
-    .map(([key, groupEntries]) => ({
+  return [...groups.entries()]
+    .sort(([left], [right]) => right - left)
+    .map(([key, dayEntries]) => ({
       key,
-      label: formatGroupLabel(key),
-      entries: groupEntries,
+      label: formatDayLabel(key),
+      entries: dayEntries,
     }));
 }
 
-function formatDateKey(date: Date): string {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
-
-function formatGroupLabel(key: string): string {
-  const [year, month, day] = key.split("-").map((part) => Number.parseInt(part, 10));
-  if (!Number.isFinite(year) || !Number.isFinite(month) || !Number.isFinite(day)) {
-    return key;
-  }
-
-  const date = new Date(year, month - 1, day);
-  const today = new Date();
-  const yesterday = new Date(today);
-  yesterday.setDate(today.getDate() - 1);
-
-  if (isSameDay(date, today)) {
+function formatDayLabel(timestamp: number): string {
+  const now = Date.now();
+  if (isSameDay(timestamp, now)) {
     return "Today";
   }
-
-  if (isSameDay(date, yesterday)) {
+  if (isSameDay(timestamp, now - 24 * 60 * 60 * 1000)) {
     return "Yesterday";
   }
 
+  const date = new Date(timestamp);
+  const includeYear = date.getFullYear() !== new Date(now).getFullYear();
   return date.toLocaleDateString(undefined, {
+    weekday: "short",
     month: "short",
     day: "numeric",
-    year: "numeric",
+    year: includeYear ? "numeric" : undefined,
   });
-}
-
-function isSameDay(left: Date, right: Date): boolean {
-  return (
-    left.getFullYear() === right.getFullYear() &&
-    left.getMonth() === right.getMonth() &&
-    left.getDate() === right.getDate()
-  );
 }

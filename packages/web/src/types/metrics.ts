@@ -92,7 +92,22 @@ export interface NoteData {
   tags?: string[];
 }
 
-export interface NBackResult {
+/** Fields recorded for every cognitive test session. */
+export interface CognitiveTestBase {
+  durationMs: number;
+  /** The tab was hidden at some point during the session. */
+  interrupted: boolean;
+  /**
+   * Device and browser the session ran on. Reaction times are not comparable
+   * across devices, so a comparison that spans two of them is misleading; this
+   * lets the trends view say so rather than quietly mixing them.
+   */
+  platform?: string;
+  /** Minutes since the most recent logged dose, for dose-response timing. */
+  minutesSinceDose?: number;
+}
+
+export interface NBackResult extends CognitiveTestBase {
   testType: "n_back";
   nLevel: number;
   dPrime: number;
@@ -104,33 +119,27 @@ export interface NBackResult {
   meanHitRtMs: number;
   trialCount: number;
   sequenceLength: number;
-  durationMs: number;
-  interrupted: boolean;
 }
 
-export interface TrailMakingResult {
+export interface TrailMakingResult extends CognitiveTestBase {
   testType: "trail_making";
   part: CognitiveTestPart;
   completionTimeMs: number;
   errorCount: number;
   segmentTimesMs: number[];
   circleCount: number;
-  durationMs: number;
-  interrupted: boolean;
 }
 
-export interface DigitSpanResult {
+export interface DigitSpanResult extends CognitiveTestBase {
   testType: "digit_span";
   mode: DigitSpanMode;
   maxSpan: number;
   totalCorrectTrials: number;
   totalTrials: number;
   startingSpan: number;
-  durationMs: number;
-  interrupted: boolean;
 }
 
-export interface ReactionTimeResult {
+export interface ReactionTimeResult extends CognitiveTestBase {
   testType: "reaction_time";
   mode: ReactionTimeMode;
   medianRtMs: number;
@@ -145,8 +154,20 @@ export interface ReactionTimeResult {
   falseAlarmCount: number;
   accuracy?: number;
   trialRts: number[];
-  durationMs: number;
-  interrupted: boolean;
+  /**
+   * Mean of 1000/RT, in responses per second. The standard primary outcome for
+   * vigilance: unlike mean RT it is not dominated by a handful of slow trials,
+   * so it reflects the whole distribution.
+   *
+   * Optional because sessions recorded before this was added do not have it.
+   */
+  meanInverseRt?: number;
+  /** Mean 1000/RT over the slowest 10% of trials — the lapse-domain measure. */
+  slowestDecileInverseRt?: number;
+  /** The cutoff above which a response counted as a lapse. */
+  lapseThresholdMs?: number;
+  /** 0–100: share of stimuli answered without a lapse or false start. */
+  performanceScore?: number;
 }
 
 export type CognitiveTestData =
@@ -210,6 +231,32 @@ export interface Drug {
   foodEffect: FoodEffect;
   availableDoses: number[];
   notes: string;
+}
+
+/**
+ * One period of taking a particular drug at a particular dose.
+ *
+ * Titration means changing dose or switching drug, so a regimen is never
+ * edited in place to record a change: the current one is closed with `endedAt`
+ * and a new one opened. That keeps a dated history of what was being taken
+ * when, which is what any later analysis of the entries needs. Exactly one
+ * regimen is open (no `endedAt`) at a time — that is the current medication.
+ */
+export interface Regimen {
+  id: string;
+  /** Drug profile id, from the built-in library or a custom profile. */
+  drugId: string;
+  doseMg: number;
+  /** Planned dose times as local "HH:MM". Empty means as-needed. */
+  scheduleTimes: string[];
+  /** Whether doses are normally taken with food (seeds the log form). */
+  withFood: boolean;
+  startedAt: number;
+  /** Set when the regimen is stopped or switched away from. */
+  endedAt?: number;
+  notes?: string;
+  createdAt: number;
+  updatedAt: number;
 }
 
 export interface Entry {

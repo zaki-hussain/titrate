@@ -1,8 +1,8 @@
 import { ArrowLeft } from "lucide-react";
 import { Link } from "react-router-dom";
-import { Card } from "@/components/Card/Card";
-import { Input } from "@/components/Input/Input";
-import { Select } from "@/components/Select/Select";
+import { Card } from "@/components/ui";
+import { Input } from "@/components/ui";
+import { Select } from "@/components/ui";
 import { useEntries, useGlobalUnits, useProfile, useSetting } from "@/db/hooks";
 import { setProfileField, setSetting } from "@/db/operations";
 import {

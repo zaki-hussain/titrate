@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
-import { Button } from "@/components/Button/Button";
-import { Input } from "@/components/Input/Input";
-import { Select } from "@/components/Select/Select";
+import { Button } from "@/components/ui";
+import { Input } from "@/components/ui";
+import { Select } from "@/components/ui";
 import { useSetting } from "@/db/hooks";
 import { createEntry } from "@/db/operations";
 import type { HeightSource, HeightUnit } from "@/types/metrics";
