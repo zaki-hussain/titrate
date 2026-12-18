@@ -318,6 +318,35 @@ export function buildSchedulePlan(
     }
   }
 
+  // A dose taken well after its scheduled time is still that dose. Without
+  // this pass, one dose taken four hours late reads as "0 of 1 today, +1
+  // extra" — which tells you that you missed a dose you did not miss.
+  // "Extra" is then reserved for doses beyond the day's scheduled count.
+  for (const doseTime of unmatched) {
+    const alreadyMatched = slots.some((slot) => slot.takenAt === doseTime);
+    if (alreadyMatched) {
+      continue;
+    }
+
+    let bestIndex = -1;
+    let bestDistance = Number.POSITIVE_INFINITY;
+    for (let index = 0; index < slots.length; index += 1) {
+      const slot = slots[index]!;
+      if (slot.takenAt !== undefined || slot.timestamp > now) {
+        continue;
+      }
+      const distance = Math.abs(slot.timestamp - doseTime);
+      if (distance < bestDistance) {
+        bestDistance = distance;
+        bestIndex = index;
+      }
+    }
+
+    if (bestIndex >= 0) {
+      slots[bestIndex]!.takenAt = doseTime;
+    }
+  }
+
   const filled = slots.filter((slot) => slot.takenAt !== undefined);
 
   // Only a slot still ahead is "due next"; one already past is overdue, and

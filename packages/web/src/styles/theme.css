@@ -20,7 +20,7 @@
   /* ---- Text: three weights of emphasis, plus one for text on accent fills */
   --color-text-primary: #f1f2f4;
   --color-text-secondary: #a4a9b2;
-  --color-text-muted: #71767f;
+  --color-text-muted: #8b9099;
   --color-text-inverse: #0c0d10;
 
   /* ---- Accent
@@ -103,8 +103,8 @@
   --size-control-sm: 32px;
   --size-control-md: 40px;
   --size-control-lg: 48px;
-  --size-content-max: 60rem;
-  --size-nav-width: 15rem;
+  --size-content-max: 76rem;
+  --size-nav-width: 13.5rem;
   --size-header-height: 52px;
   --size-bottom-nav-height: 60px;
 
@@ -145,7 +145,7 @@
 
   --color-text-primary: #15171c;
   --color-text-secondary: #555c68;
-  --color-text-muted: #878e9b;
+  --color-text-muted: #646b78;
   --color-text-inverse: #ffffff;
 
   --color-accent: #2f5fb8;

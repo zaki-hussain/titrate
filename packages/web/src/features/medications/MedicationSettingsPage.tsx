@@ -41,6 +41,10 @@ type Dialog =
   | { kind: "stop"; regimen: Regimen }
   | null;
 
+function formatDoseCount(count: number): string {
+  return `${count} ${count === 1 ? "dose" : "doses"}`;
+}
+
 export function MedicationSettingsPage() {
   const regimens = useRegimens();
   const customDrugs = useCustomDrugs();
@@ -205,7 +209,7 @@ export function MedicationSettingsPage() {
                     <p className={styles.timelineMeta}>
                       {formatDate(regimen.startedAt)} – {formatDate(endedAt)} ·{" "}
                       {formatDuration(endedAt - regimen.startedAt)} ·{" "}
-                      {doseCounts.get(regimen.id) ?? 0} doses
+                      {formatDoseCount(doseCounts.get(regimen.id) ?? 0)}
                     </p>
                     {regimen.notes ? (
                       <p className={styles.timelineNotes}>{regimen.notes}</p>

@@ -27,7 +27,8 @@ const NAV_ITEMS: NavItem[] = [
   { to: "/settings", label: "Settings", icon: Settings, primary: false },
 ];
 
-const BOTTOM_NAV_ITEMS = NAV_ITEMS.filter((item) => item.primary);
+const PRIMARY_NAV_ITEMS = NAV_ITEMS.filter((item) => item.primary);
+const BOTTOM_NAV_ITEMS = PRIMARY_NAV_ITEMS;
 
 interface AppLayoutProps {
   children: ReactNode;
@@ -55,7 +56,7 @@ export function AppLayout({ children }: AppLayoutProps) {
           <span className={styles.brandName}>Titrate</span>
         </div>
         <nav className={styles.sidebarNav}>
-          {NAV_ITEMS.map((item) => (
+          {PRIMARY_NAV_ITEMS.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
@@ -68,6 +69,17 @@ export function AppLayout({ children }: AppLayoutProps) {
               <span>{item.label}</span>
             </NavLink>
           ))}
+        </nav>
+        <nav className={styles.sidebarFooter}>
+          <NavLink
+            to="/settings"
+            className={({ isActive }) =>
+              `${styles.sidebarLink} ${isActive ? styles.sidebarLinkActive : ""}`
+            }
+          >
+            <Settings size={18} aria-hidden="true" />
+            <span>Settings</span>
+          </NavLink>
         </nav>
       </aside>
 

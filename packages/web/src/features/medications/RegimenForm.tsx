@@ -45,6 +45,25 @@ interface FormErrors {
   startedAt?: string;
 }
 
+/**
+ * A course starting today begins now, not at midnight.
+ *
+ * The field holds a date, so taking it literally would backdate the start to
+ * 00:00. Switching dose mid-morning would then close the old course before any
+ * of the day's doses, leaving it zero minutes long and handing its doses to
+ * the new one. A past date keeps midnight, which is the best it can mean.
+ */
+function resolveStartTimestamp(value: string): number | undefined {
+  const midnight = fromDateInputValue(value);
+  if (midnight === undefined) {
+    return undefined;
+  }
+  const now = Date.now();
+  const startOfToday = new Date(now);
+  startOfToday.setHours(0, 0, 0, 0);
+  return midnight === startOfToday.getTime() ? now : midnight;
+}
+
 export function RegimenForm({
   initial,
   submitLabel,
@@ -96,7 +115,7 @@ export function RegimenForm({
       nextErrors.doseMg = "Enter a dose above zero.";
     }
 
-    const startTimestamp = fromDateInputValue(startedAt);
+    const startTimestamp = resolveStartTimestamp(startedAt);
     if (startTimestamp === undefined) {
       nextErrors.startedAt = "Enter a valid date.";
     }

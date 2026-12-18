@@ -12,6 +12,7 @@ import {
 import {
   Card,
   CardHeader,
+  PageHeader,
   ProgressBar,
   Stat,
   StatGrid,
@@ -92,7 +93,9 @@ export function DashboardPage() {
 
   return (
     <div className={styles.page}>
-      <TodayMedicationCard dateLabel={formatDayAndDate(now)} />
+      <PageHeader title="Today" meta={formatDayAndDate(now)} />
+
+      <TodayMedicationCard />
 
       <div className={styles.grid}>
         <Card>

@@ -130,3 +130,10 @@
   font-variant-numeric: tabular-nums;
   color: var(--color-warning);
 }
+
+@media (min-width: 900px) {
+  /* A control should look like a control, not span the whole card. */
+  .logButton {
+    max-width: 22rem;
+  }
+}

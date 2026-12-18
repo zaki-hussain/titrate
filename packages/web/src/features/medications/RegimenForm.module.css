@@ -108,9 +108,18 @@
 }
 
 .actions {
+  position: sticky;
+  bottom: calc(var(--space-4) * -1);
+  z-index: 1;
   display: flex;
   justify-content: flex-end;
   gap: var(--space-2);
+  /* The dialog body scrolls, so without this the Save button sits below the
+     fold with nothing to suggest it is there. */
+  margin: var(--space-2) calc(var(--space-4) * -1) calc(var(--space-4) * -1);
+  padding: var(--space-3) var(--space-4);
+  background-color: var(--color-bg-elevated);
+  border-top: 1px solid var(--color-border);
 }
 
 .actions > * {

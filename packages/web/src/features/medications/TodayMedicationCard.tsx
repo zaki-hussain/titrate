@@ -30,6 +30,7 @@ import {
   resolveDrugForMedication,
   resolveRegimenDrug,
 } from "@/features/medications/medication";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useNow } from "@/hooks/useNow";
 import { formatDuration, formatTime, isToday, startOfDay } from "@/utils/time";
 import styles from "./TodayMedicationCard.module.css";
@@ -37,12 +38,13 @@ import styles from "./TodayMedicationCard.module.css";
 /** How long the undo affordance stays up after a one-tap log. */
 const UNDO_WINDOW_MS = 10_000;
 
-interface TodayMedicationCardProps {
-  /** Today's date, shown here rather than on a page header row of its own. */
-  dateLabel?: string;
+/** "just now", or "2h 10m since last". */
+function describeSinceLast(elapsedMs: number): string {
+  const text = formatDuration(elapsedMs);
+  return text === "just now" ? text : `${text} since last`;
 }
 
-export function TodayMedicationCard({ dateLabel }: TodayMedicationCardProps) {
+export function TodayMedicationCard() {
   const navigate = useNavigate();
   const now = useNow();
   const regimen = useActiveRegimen();
@@ -124,6 +126,9 @@ export function TodayMedicationCard({ dateLabel }: TodayMedicationCardProps) {
     return plan.extraCount > 0 ? `${base} · +${plan.extraCount} extra` : base;
   })();
 
+  // A 1140px-wide plot needs more than 132px of height to read as a curve.
+  const chartHeight = useMediaQuery("(min-width: 900px)") ? 200 : 132;
+
   const noCurveMessage =
     plan?.nextDue !== undefined
       ? `Nothing active right now. Next dose at ${plan.nextDue.time}.`
@@ -194,7 +199,7 @@ export function TodayMedicationCard({ dateLabel }: TodayMedicationCardProps) {
             <span className={styles.dose}>{formatDose(regimen.doseMg)}</span>
           </span>
         }
-        meta={[dateLabel, scheduleMeta].filter(Boolean).join(" · ")}
+        meta={scheduleMeta}
         action={
           <IconButton
             label="Manage medication"
@@ -211,7 +216,7 @@ export function TodayMedicationCard({ dateLabel }: TodayMedicationCardProps) {
           drug={drug}
           doses={curveDoses}
           referenceDoseMg={regimen.doseMg}
-          height={132}
+          height={chartHeight}
           fallback={<p className={styles.noCurve}>{noCurveMessage}</p>}
         />
       ) : (
@@ -254,6 +259,7 @@ export function TodayMedicationCard({ dateLabel }: TodayMedicationCardProps) {
             <Button
               size="lg"
               fullWidth
+              className={styles.logButton}
               icon={<Pill size={18} />}
               disabled={isLogging || !drug}
               onClick={() => void handleLogDose()}
@@ -277,7 +283,7 @@ export function TodayMedicationCard({ dateLabel }: TodayMedicationCardProps) {
               ) : lastDose ? (
                 <span className={styles.nextDue}>
                   <Clock size={13} aria-hidden="true" />
-                  {formatDuration(now - lastDose.entry.occurredAt)} since last
+                  {describeSinceLast(now - lastDose.entry.occurredAt)}
                 </span>
               ) : null}
             </div>
