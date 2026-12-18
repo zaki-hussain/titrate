@@ -447,7 +447,6 @@ export function EntryDetailPage() {
     <section className={styles.page}>
       <PageHeader
         title={ENTRY_TYPE_LABEL[entry.type]}
-        meta={formatDateTime(entry.occurredAt)}
         onBack={() => navigate(-1)}
       />
 

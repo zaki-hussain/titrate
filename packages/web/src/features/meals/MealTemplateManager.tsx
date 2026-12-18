@@ -1,7 +1,5 @@
 import { useMemo, useState, type FormEvent } from "react";
-import { ArrowLeft } from "lucide-react";
-import { Link } from "react-router-dom";
-import { Button, Card, ConfirmDialog, Input } from "@/components/ui";
+import { Button, Card, ConfirmDialog, Input, PageHeader } from "@/components/ui";
 import { useMealTemplates } from "@/db/hooks";
 import {
   createMealTemplate,
@@ -101,14 +99,7 @@ export function MealTemplateManager() {
 
   return (
     <section className={styles.page}>
-      <Link to="/settings" className={styles.backLink}>
-        <ArrowLeft size={18} aria-hidden="true" />
-        <span>Back to Settings</span>
-      </Link>
-
-      <header className={styles.header}>
-        <h2 className={styles.title}>Meal Templates</h2>
-      </header>
+      <PageHeader title="Meal templates" backTo="/settings" backLabel="Settings" />
 
       <Card className={styles.card}>
         <div className={styles.cardHeader}>

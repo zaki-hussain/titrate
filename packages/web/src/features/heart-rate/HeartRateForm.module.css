@@ -5,12 +5,6 @@
   gap: var(--space-4);
 }
 
-.helperText {
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-sm);
-  line-height: var(--line-height-normal);
-}
-
 .notesInput:focus-visible {
   outline: none;
   border-color: var(--color-border-focus);

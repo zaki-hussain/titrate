@@ -1,6 +1,5 @@
-import { ArrowLeft } from "lucide-react";
 import { Link } from "react-router-dom";
-import { Card, Input, Select } from "@/components/ui";
+import { Card, Input, PageHeader, Select } from "@/components/ui";
 import { useEntries, useGlobalUnits, useProfile, useSetting } from "@/db/hooks";
 import { setProfileField, setSetting } from "@/db/operations";
 import {
@@ -31,12 +30,7 @@ export function ProfilePage() {
 
   return (
     <section className={styles.page}>
-      <Link to="/settings" className={styles.backLink}>
-        <ArrowLeft size={18} aria-hidden="true" />
-        <span>Back to Settings</span>
-      </Link>
-
-      <h2 className={styles.title}>Profile</h2>
+      <PageHeader title="Profile" backTo="/settings" backLabel="Settings" />
 
       <Card className={styles.card}>
         <h3 className={styles.sectionTitle}>Personal</h3>

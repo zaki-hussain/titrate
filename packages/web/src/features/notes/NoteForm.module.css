@@ -151,8 +151,3 @@
   outline-offset: var(--focus-ring-offset);
 }
 
-.helperText {
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-sm);
-  line-height: var(--line-height-normal);
-}
