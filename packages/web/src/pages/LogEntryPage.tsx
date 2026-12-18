@@ -74,7 +74,7 @@ export function LogEntryPage() {
         ))}
       </div>
 
-      <Card padding="lg" role="tabpanel" aria-label={activeLabel}>
+      <Card padding="lg" role="tabpanel" aria-label={activeLabel} className={styles.formCard}>
         <ActiveForm />
       </Card>
     </div>

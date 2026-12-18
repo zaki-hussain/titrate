@@ -1,4 +1,5 @@
 .page {
+  max-width: var(--size-list-max);
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
@@ -107,4 +108,8 @@
 
 .accentActive {
   border-color: var(--color-text-primary);
+}
+
+.toggle {
+  max-width: var(--size-form-max);
 }

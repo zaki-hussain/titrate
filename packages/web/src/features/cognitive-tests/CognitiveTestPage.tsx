@@ -57,12 +57,10 @@ export function CognitiveTestPage() {
           meta="Reaction time · 3 min"
           action={<Badge tone="accent">Recommended</Badge>}
         />
-        <p className={styles.batteryText}>
-          Run it at the same point after each dose.
-        </p>
         <Button
           size="lg"
           fullWidth
+          className={styles.batteryAction}
           icon={<Zap size={18} />}
           onClick={() => startQueue(DAILY_BATTERY)}
         >

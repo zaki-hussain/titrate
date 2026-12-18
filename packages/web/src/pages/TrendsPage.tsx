@@ -154,15 +154,13 @@ export function TrendsPage() {
     <section className={styles.page}>
       <PageHeader title="Trends" />
 
-      <SegmentedControl
-        label="Range"
-        value={range}
-        options={RANGE_OPTIONS}
-        onChange={(value) => setRange(asRangeOption(value))}
-        fullWidth
-      />
-
       <div className={styles.controls}>
+        <SegmentedControl
+          label="Range"
+          value={range}
+          options={RANGE_OPTIONS}
+          onChange={(value) => setRange(asRangeOption(value))}
+        />
         <Select
           label="Metric"
           value={metricType}

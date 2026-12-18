@@ -109,6 +109,11 @@
   --size-control-md: 40px;
   --size-control-lg: 48px;
   --size-content-max: 76rem;
+  /* A form or a list of short rows stops being readable long before the
+     content area runs out; inputs stretched to 1100px are the clearest
+     symptom. These cap the column, not the page. */
+  --size-form-max: 34rem;
+  --size-list-max: 52rem;
   --size-nav-width: 13.5rem;
   --size-header-height: 52px;
   --size-bottom-nav-height: 60px;

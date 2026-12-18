@@ -61,3 +61,9 @@
     padding-right: 0;
   }
 }
+
+.formCard {
+  /* The card should wrap the form, not leave it stranded in a wide panel. */
+  width: 100%;
+  max-width: calc(var(--size-form-max) + var(--space-6) * 2);
+}

@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import {
   Area,
   Bar,
@@ -55,15 +56,35 @@ interface HeartRateTrendChartProps {
   data: HeartRateTrendPoint[];
 }
 
+/**
+ * The axis plots one tick per entry, so two readings on the same day print
+ * that day twice. Show a label only the first time it appears.
+ */
+function useUniqueTicks(data: { label: string }[]): string[] {
+  return useMemo(() => {
+    const seen = new Set<string>();
+    const ticks: string[] = [];
+    for (const point of data) {
+      if (!seen.has(point.label)) {
+        seen.add(point.label);
+        ticks.push(point.label);
+      }
+    }
+    return ticks;
+  }, [data]);
+}
+
 export function HeartRateTrendChart({ data }: HeartRateTrendChartProps) {
   const activeDotRadius = getCssNumber("--space-1");
+
+  const ticks = useUniqueTicks(data);
 
   return (
     <div className={styles.container} aria-label="Heart rate trend chart">
       <ResponsiveContainer width="100%" height="100%">
         <LineChart data={data}>
           <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" />
-          <XAxis dataKey="label" tick={axisTickStyle} />
+          <XAxis dataKey="label" tick={axisTickStyle} ticks={ticks} />
           <YAxis tick={axisTickStyle} width={44} domain={["dataMin - 5", "dataMax + 5"]} />
           <Tooltip contentStyle={tooltipStyle} labelStyle={tooltipLabelStyle} />
           <Line
@@ -84,12 +105,14 @@ export function HeartRateTrendChart({ data }: HeartRateTrendChartProps) {
 export function WeightTrendChart({ data }: WeightTrendChartProps) {
   const activeDotRadius = getCssNumber("--space-1");
 
+  const ticks = useUniqueTicks(data);
+
   return (
     <div className={styles.container} aria-label="Weight trend chart">
       <ResponsiveContainer width="100%" height="100%">
         <LineChart data={data}>
           <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" />
-          <XAxis dataKey="label" tick={axisTickStyle} />
+          <XAxis dataKey="label" tick={axisTickStyle} ticks={ticks} />
           <YAxis tick={axisTickStyle} width={44} />
           <Tooltip contentStyle={tooltipStyle} labelStyle={tooltipLabelStyle} />
           <Line
@@ -109,12 +132,14 @@ export function WeightTrendChart({ data }: WeightTrendChartProps) {
 export function BloodPressureTrendChart({ data }: BloodPressureTrendChartProps) {
   const activeDotRadius = getCssNumber("--space-1");
 
+  const ticks = useUniqueTicks(data);
+
   return (
     <div className={styles.container} aria-label="Blood pressure trend chart">
       <ResponsiveContainer width="100%" height="100%">
         <ComposedChart data={data}>
           <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" />
-          <XAxis dataKey="label" tick={axisTickStyle} />
+          <XAxis dataKey="label" tick={axisTickStyle} ticks={ticks} />
           <YAxis tick={axisTickStyle} width={44} />
           <Tooltip contentStyle={tooltipStyle} labelStyle={tooltipLabelStyle} />
           <Area

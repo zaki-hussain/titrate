@@ -113,7 +113,7 @@ export function SettingsPage() {
               applyThemeMode(value);
               void setSetting("theme", value);
             }}
-            fullWidth
+            className={styles.toggle}
           />
 
           <div className={styles.accentField}>
@@ -155,7 +155,7 @@ export function SettingsPage() {
               { value: "lbs", label: "Pounds" },
             ]}
             onChange={(value) => void setSetting("weightUnit", value)}
-            fullWidth
+            className={styles.toggle}
           />
           <SegmentedControl
             label="Height"
@@ -165,7 +165,7 @@ export function SettingsPage() {
               { value: "ft_in", label: "Feet & inches" },
             ]}
             onChange={(value) => void setSetting("heightUnit", value)}
-            fullWidth
+            className={styles.toggle}
           />
         </div>
       </Card>
