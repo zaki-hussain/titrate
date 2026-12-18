@@ -38,6 +38,10 @@ export function AppLayout({ children }: AppLayoutProps) {
   // A running test owns the whole screen: chrome would invite a mis-tap and
   // navigating away mid-trial loses the session.
   const isImmersive = /^\/tests\/[^/]+$/.test(pathname);
+  const currentTitle =
+    NAV_ITEMS.find((item) =>
+      item.to === "/" ? pathname === "/" : pathname.startsWith(item.to),
+    )?.label ?? "Titrate";
 
   if (isImmersive) {
     return <div className={styles.immersive}>{children}</div>;
@@ -68,10 +72,7 @@ export function AppLayout({ children }: AppLayoutProps) {
       </aside>
 
       <header className={styles.mobileHeader}>
-        <div className={styles.brand}>
-          <span className={styles.brandMark} aria-hidden="true" />
-          <span className={styles.brandName}>Titrate</span>
-        </div>
+        <h1 className={styles.mobileTitle}>{currentTitle}</h1>
         <NavLink
           to="/settings"
           className={({ isActive }) =>

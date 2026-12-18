@@ -51,6 +51,13 @@
   border-bottom: 1px solid var(--color-border-subtle);
 }
 
+.mobileTitle {
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: var(--letter-spacing-tight);
+  color: var(--color-text-primary);
+}
+
 .headerAction {
   display: flex;
   align-items: center;
@@ -84,8 +91,8 @@
 /* ---- Main */
 
 .main {
-  padding: var(--space-5) var(--space-4)
-    calc(var(--size-bottom-nav-height) + var(--safe-bottom) + var(--space-6));
+  padding: var(--space-3) var(--space-4)
+    calc(var(--size-bottom-nav-height) + var(--safe-bottom) + var(--space-5));
 }
 
 .content {

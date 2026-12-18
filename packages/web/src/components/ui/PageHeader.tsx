@@ -24,7 +24,11 @@ export function PageHeader({
   className,
 }: PageHeaderProps) {
   return (
-    <header className={[styles.header, className].filter(Boolean).join(" ")}>
+    <header
+      className={[styles.header, backTo ? undefined : styles.topLevel, className]
+        .filter(Boolean)
+        .join(" ")}
+    >
       {backTo ? (
         <Link className={styles.back} to={backTo}>
           <ArrowLeft size={16} aria-hidden="true" />

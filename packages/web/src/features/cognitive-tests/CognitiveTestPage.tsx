@@ -50,14 +50,7 @@ export function CognitiveTestPage() {
 
   return (
     <div className={styles.page}>
-      <PageHeader
-        title="Tests"
-        meta={
-          regimen
-            ? "Run at the same point after a dose each time"
-            : "Set up your medication to track dose timing"
-        }
-      />
+      <PageHeader title="Tests" />
 
       <Card padding="lg" className={styles.batteryCard}>
         <CardHeader
@@ -66,7 +59,9 @@ export function CognitiveTestPage() {
           action={<Badge tone="accent">Recommended</Badge>}
         />
         <p className={styles.batteryText}>
-          Responds most to a dose change, least to practice.
+          {regimen
+            ? "Responds most to a dose change, least to practice. Run it at the same point after a dose each time."
+            : "Responds most to a dose change, least to practice. Set up your medication to track dose timing."}
         </p>
         <Button
           size="lg"

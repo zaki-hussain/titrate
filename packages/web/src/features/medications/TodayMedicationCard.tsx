@@ -37,7 +37,12 @@ import styles from "./TodayMedicationCard.module.css";
 /** How long the undo affordance stays up after a one-tap log. */
 const UNDO_WINDOW_MS = 10_000;
 
-export function TodayMedicationCard() {
+interface TodayMedicationCardProps {
+  /** Today's date, shown here rather than on a page header row of its own. */
+  dateLabel?: string;
+}
+
+export function TodayMedicationCard({ dateLabel }: TodayMedicationCardProps) {
   const navigate = useNavigate();
   const now = useNow();
   const regimen = useActiveRegimen();
@@ -189,7 +194,7 @@ export function TodayMedicationCard() {
             <span className={styles.dose}>{formatDose(regimen.doseMg)}</span>
           </span>
         }
-        meta={scheduleMeta}
+        meta={[dateLabel, scheduleMeta].filter(Boolean).join(" · ")}
         action={
           <IconButton
             label="Manage medication"
@@ -206,7 +211,7 @@ export function TodayMedicationCard() {
           drug={drug}
           doses={curveDoses}
           referenceDoseMg={regimen.doseMg}
-          height={180}
+          height={132}
           fallback={<p className={styles.noCurve}>{noCurveMessage}</p>}
         />
       ) : (

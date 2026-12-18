@@ -12,12 +12,9 @@ import {
 import {
   Card,
   CardHeader,
-  PageHeader,
   ProgressBar,
   Stat,
   StatGrid,
-  StatList,
-  StatRow,
 } from "@/components/ui";
 import { useEntries, useGlobalUnits, useSetting } from "@/db/hooks";
 import { TodayMedicationCard } from "@/features/medications/TodayMedicationCard";
@@ -95,9 +92,7 @@ export function DashboardPage() {
 
   return (
     <div className={styles.page}>
-      <PageHeader title="Today" meta={formatDayAndDate(now)} />
-
-      <TodayMedicationCard />
+      <TodayMedicationCard dateLabel={formatDayAndDate(now)} />
 
       <div className={styles.grid}>
         <Card>
@@ -109,32 +104,32 @@ export function DashboardPage() {
               </Link>
             }
           />
-          <StatList>
-            <StatRow
+          <div className={styles.vitalsGrid}>
+            <Vital
               label="Blood pressure"
               value={formatBloodPressure(vitals.bloodPressure)}
               meta={relativeOrDash(vitals.bloodPressure, now)}
             />
-            <StatRow
+            <Vital
               label="Heart rate"
               value={formatBpm(vitals.heartRate)}
               meta={relativeOrDash(vitals.heartRate, now)}
             />
-            <StatRow
+            <Vital
               label="Weight"
               value={formatWeight(vitals.weight, units.weightUnit)}
               meta={relativeOrDash(vitals.weight, now)}
             />
-            <StatRow
+            <Vital
               label="BMI"
               value={bmi === undefined ? "—" : formatNumber(bmi, 1)}
               meta={
                 bmi === undefined
-                  ? "needs weight and height"
+                  ? "needs weight + height"
                   : formatHeight(vitals.height, units.heightUnit)
               }
             />
-          </StatList>
+          </div>
         </Card>
 
         <Card>
@@ -161,13 +156,12 @@ export function DashboardPage() {
                     <span className={styles.macroLabel}>{macro.label}</span>
                     <span className={styles.macroValue}>
                       {formatNumber(total, macro.precision)}
+                      <span className={styles.macroUnit}> {macro.unit}</span>
                       {target !== undefined ? (
                         <span className={styles.macroTarget}>
-                          {" / "}
-                          {formatNumber(target, macro.precision)}
+                          of {formatNumber(target, macro.precision)}
                         </span>
                       ) : null}
-                      <span className={styles.macroUnit}> {macro.unit}</span>
                     </span>
                   </div>
                   {target !== undefined ? (
@@ -315,6 +309,24 @@ function computeBmi(
 }
 
 type MacroKey = (typeof MACRO_ROWS)[number]["key"];
+
+function Vital({
+  label,
+  value,
+  meta,
+}: {
+  label: string;
+  value: string;
+  meta?: string;
+}) {
+  return (
+    <div className={styles.vital}>
+      <span className={styles.vitalLabel}>{label}</span>
+      <span className={styles.vitalValue}>{value}</span>
+      {meta ? <span className={styles.vitalMeta}>{meta}</span> : null}
+    </div>
+  );
+}
 
 function sumMacros(entries: Entry[]): Record<MacroKey, number> {
   const totals: Record<MacroKey, number> = {
