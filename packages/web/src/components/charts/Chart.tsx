@@ -12,6 +12,12 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import {
+  axisTickStyle,
+  getCssNumber,
+  tooltipLabelStyle,
+  tooltipStyle,
+} from "@/components/charts/chartStyles";
 import styles from "./Chart.module.css";
 
 interface WeightTrendPoint {
@@ -200,34 +206,3 @@ export function MedicationAdherenceChart({ data }: MedicationAdherenceChartProps
   );
 }
 
-const tooltipStyle = {
-  backgroundColor: "var(--color-bg-elevated)",
-  border: "1px solid var(--color-border)",
-  borderRadius: "var(--radius-sm)",
-  color: "var(--color-text-primary)",
-};
-
-const tooltipLabelStyle = {
-  color: "var(--color-text-secondary)",
-  fontSize: "var(--font-size-xs)",
-  lineHeight: "var(--line-height-tight)",
-};
-
-const axisTickStyle = {
-  fill: "var(--color-text-muted)",
-  fontSize: "var(--font-size-xs)",
-};
-
-function getCssNumber(variableName: string): number {
-  if (typeof window === "undefined") {
-    return 0;
-  }
-
-  const rawValue = window
-    .getComputedStyle(document.documentElement)
-    .getPropertyValue(variableName)
-    .trim();
-  const parsed = Number.parseFloat(rawValue);
-
-  return Number.isFinite(parsed) ? parsed : 0;
-}
