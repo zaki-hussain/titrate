@@ -1,25 +1,8 @@
 .page {
+  max-width: var(--size-list-max);
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-}
-
-.title {
-  color: var(--color-text-primary);
-  font-size: var(--font-size-xl);
-  font-weight: var(--font-weight-bold);
-  line-height: var(--line-height-tight);
-}
-
-.backLink {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  align-self: flex-start;
-  color: var(--color-accent);
-  font-size: var(--font-size-sm);
-  line-height: var(--line-height-normal);
-  text-decoration: none;
 }
 
 .backLink:hover {
@@ -42,12 +25,6 @@
   font-size: var(--font-size-lg);
   font-weight: var(--font-weight-medium);
   line-height: var(--line-height-tight);
-}
-
-.sectionHelper {
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-sm);
-  line-height: var(--line-height-normal);
 }
 
 .formFields {
@@ -121,8 +98,8 @@
 }
 
 .measurementMeta {
-  color: var(--color-text-muted);
-  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
   line-height: var(--line-height-normal);
   text-align: right;
 }

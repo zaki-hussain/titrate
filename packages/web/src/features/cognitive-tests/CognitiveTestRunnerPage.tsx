@@ -1,320 +1,238 @@
-import { useCallback, useLayoutEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Button } from "@/components/Button/Button";
-import { Card } from "@/components/Card/Card";
+import { ArrowLeft, Clock, TriangleAlert } from "lucide-react";
+import { Badge, Button, EmptyState, IconButton } from "@/components/ui";
 import {
-  CountdownOverlay,
-  saveCognitiveTestResult,
   TestState,
   useHighResTimer,
+  useNavigationLock,
   useTestStateMachine,
   useVisibilityGuard,
-} from "@/features/cognitive-tests/testUtils";
-import {
-  NBackTest,
-  type NBackResultPayload,
-} from "@/features/cognitive-tests/NBackTest";
-import {
-  ReactionTimeTest,
-  type ReactionTimeResultPayload,
-} from "@/features/cognitive-tests/ReactionTimeTest";
-import {
-  TrailMakingTest,
-  type TrailMakingResultPayload,
-} from "@/features/cognitive-tests/TrailMakingTest";
-import {
-  DigitSpanTest,
-  type DigitSpanResultPayload,
-} from "@/features/cognitive-tests/DigitSpanTest";
-import styles from "@/features/cognitive-tests/CognitiveTestRunnerPage.module.css";
-
-const SUPPORTED_TEST_TYPES = [
-  "reaction_time",
-  "n_back",
-  "trail_making",
-  "digit_span",
-] as const;
-
-type SupportedTestType = (typeof SUPPORTED_TEST_TYPES)[number];
-
-const TEST_TITLES: Record<SupportedTestType, string> = {
-  reaction_time: "Reaction Time",
-  n_back: "N-Back",
-  trail_making: "Trail Making",
-  digit_span: "Digit Span",
-};
+} from "./testUtils";
+import { saveCognitiveTestResult } from "./session";
+import { TEST_DEFINITIONS, parseTestType, type SupportedTestType } from "./registry";
+import { DigitSpanTest, type DigitSpanResultPayload } from "./DigitSpanTest";
+import { NBackTest, type NBackResultPayload } from "./NBackTest";
+import { ReactionTimeTest, type ReactionTimeResultPayload } from "./ReactionTimeTest";
+import { TrailMakingTest, type TrailMakingResultPayload } from "./TrailMakingTest";
+import { formatDuration } from "@/utils/time";
+import styles from "./CognitiveTestRunnerPage.module.css";
 
 export function CognitiveTestRunnerPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { testType: rawTestType } = useParams();
   const testType = parseTestType(rawTestType);
-  const stateMachine = useTestStateMachine(TestState.INSTRUCTIONS);
+
+  const stateMachine = useTestStateMachine(TestState.RUNNING);
+  // What the running test reports about itself. The state machine's RUNNING
+  // only means the test component is mounted, which is true on its
+  // instructions screen too.
+  const [testActive, setTestActive] = useState(false);
+  useNavigationLock(testActive);
   const timer = useHighResTimer();
-  const visibilityGuard = useVisibilityGuard({ invalidateAfterMs: 5000 });
-  const [countdownToken, setCountdownToken] = useState(0);
+  const visibility = useVisibilityGuard({ invalidateAfterMs: 5000 });
+  const [isSaving, setIsSaving] = useState(false);
 
   const queue = useMemo(
     () => parseQueue(searchParams.get("queue")),
     [searchParams],
   );
-  const currentQueueIndex = queue.findIndex((item) => item === testType);
-  const hasNextInQueue =
-    currentQueueIndex >= 0 && currentQueueIndex < queue.length - 1;
-  const nextInQueue = hasNextInQueue ? queue[currentQueueIndex + 1] : undefined;
+  const queueIndex = testType ? queue.indexOf(testType) : -1;
+  const nextInQueue =
+    queueIndex >= 0 && queueIndex < queue.length - 1
+      ? queue[queueIndex + 1]
+      : undefined;
 
-  const { transitionToCompleted, transitionToInstructions } = stateMachine;
+  const { transitionToRunning, transitionToCompleted } = stateMachine;
   const resetTimer = timer.reset;
-  const clearVisibilityFlags = visibilityGuard.clearFlags;
+  const startTimer = timer.start;
+  const clearVisibilityFlags = visibility.clearFlags;
+  const markTestStart = visibility.markTestStart;
 
-  const onReactionTimeComplete = useCallback(
-    async (payload: ReactionTimeResultPayload) => {
-      await saveCognitiveTestResult({
-        ...payload,
-        durationMs: timer.elapsedMs(),
-        interrupted: visibilityGuard.interrupted,
-      });
-      transitionToCompleted();
-    },
-    [timer, transitionToCompleted, visibilityGuard.interrupted],
-  );
-
-  const onNBackComplete = useCallback(
-    async (payload: NBackResultPayload) => {
-      await saveCognitiveTestResult({
-        ...payload,
-        durationMs: timer.elapsedMs(),
-        interrupted: visibilityGuard.interrupted,
-      });
-      transitionToCompleted();
-    },
-    [timer, transitionToCompleted, visibilityGuard.interrupted],
-  );
-
-  const onTrailMakingComplete = useCallback(
-    async (payload: TrailMakingResultPayload) => {
-      for (const partResult of payload.parts) {
-        await saveCognitiveTestResult({
-          ...partResult,
-          durationMs: partResult.completionTimeMs,
-          interrupted: visibilityGuard.interrupted,
-        });
-      }
-      transitionToCompleted();
-    },
-    [transitionToCompleted, visibilityGuard.interrupted],
-  );
-
-  const onDigitSpanComplete = useCallback(
-    async (payload: DigitSpanResultPayload) => {
-      const durationMs = timer.elapsedMs();
-      for (const modeResult of payload.results) {
-        await saveCognitiveTestResult({
-          ...modeResult,
-          durationMs,
-          interrupted: visibilityGuard.interrupted,
-        });
-      }
-      transitionToCompleted();
-    },
-    [timer, transitionToCompleted, visibilityGuard.interrupted],
-  );
-
-  useLayoutEffect(() => {
+  // Starting a different test re-arms everything, including when the runner is
+  // reused for the next test in a queue.
+  useEffect(() => {
     if (!testType) {
       return;
     }
-    transitionToInstructions();
     resetTimer();
     clearVisibilityFlags();
-  }, [clearVisibilityFlags, resetTimer, testType, transitionToInstructions]);
+    markTestStart();
+    startTimer();
+    transitionToRunning();
+  }, [
+    clearVisibilityFlags,
+    markTestStart,
+    resetTimer,
+    startTimer,
+    testType,
+    transitionToRunning,
+  ]);
+
+  const save = useCallback(
+    async (payloads: Parameters<typeof saveCognitiveTestResult>[0][]) => {
+      setIsSaving(true);
+      try {
+        const context = {
+          durationMs: timer.elapsedMs(),
+          interrupted: visibility.interrupted,
+        };
+        for (const payload of payloads) {
+          await saveCognitiveTestResult(payload, context);
+        }
+        transitionToCompleted();
+      } finally {
+        setIsSaving(false);
+      }
+    },
+    [timer, transitionToCompleted, visibility.interrupted],
+  );
+
+  const onReactionTimeComplete = useCallback(
+    (payload: ReactionTimeResultPayload) => void save([payload]),
+    [save],
+  );
+  const onNBackComplete = useCallback(
+    (payload: NBackResultPayload) => void save([payload]),
+    [save],
+  );
+  const onTrailMakingComplete = useCallback(
+    (payload: TrailMakingResultPayload) => void save(payload.parts),
+    [save],
+  );
+  const onDigitSpanComplete = useCallback(
+    (payload: DigitSpanResultPayload) => void save(payload.results),
+    [save],
+  );
 
   if (!testType) {
     return (
-      <section className={styles.page}>
-        <Card className={styles.infoCard}>
-          <h2 className={styles.title}>Unknown test</h2>
-          <p className={styles.description}>
-            This test route is not recognised. Select a test from the tests page.
-          </p>
-          <Button onClick={() => navigate("/tests")}>Back to tests</Button>
-        </Card>
-      </section>
+      <div className={styles.page}>
+        <EmptyState
+          title="Unknown test"
+          action={<Button onClick={() => navigate("/tests")}>Back to tests</Button>}
+        />
+      </div>
     );
   }
 
-  const openCountdown = stateMachine.state === TestState.COUNTDOWN;
-  const interrupted = visibilityGuard.interrupted;
-  const invalidated = visibilityGuard.invalidated;
+  const definition = TEST_DEFINITIONS[testType];
+  const isRunning = stateMachine.state === TestState.RUNNING;
 
-  const startCountdown = () => {
-    visibilityGuard.clearFlags();
-    stateMachine.transitionToCountdown();
-    setCountdownToken((token) => token + 1);
-  };
-
-  const onCountdownComplete = () => {
-    visibilityGuard.markTestStart();
-    timer.start();
-    stateMachine.transitionToRunning();
-  };
-
-  const onDemoComplete = () => {
-    stateMachine.transitionToCompleted();
-  };
-
-  const runNextOrExit = () => {
+  const goNext = () => {
+    setTestActive(false);
     if (!nextInQueue) {
       navigate("/tests");
       return;
     }
-
-    const params = new URLSearchParams();
-    params.set("queue", queue.join(","));
+    const params = new URLSearchParams({ queue: queue.join(",") });
     navigate(`/tests/${nextInQueue}?${params.toString()}`);
   };
 
-  const canLeave = stateMachine.state !== TestState.RUNNING;
-
   return (
-    <section className={styles.page}>
+    <div className={styles.page}>
       <header className={styles.header}>
-        <h2 className={styles.title}>{TEST_TITLES[testType]}</h2>
-        <p className={styles.description}>
-          {stateMachine.state === TestState.INSTRUCTIONS
-            ? "Read instructions, then begin with a 3-2-1 countdown."
-            : stateMachine.state === TestState.RUNNING
-              ? "Test is running. Navigation is disabled until complete."
-              : stateMachine.state === TestState.COMPLETED
-                ? "Session complete. Save and continue."
-                : "Preparing test..."}
-        </p>
+        <IconButton
+          label="Leave test"
+          onClick={() => navigate("/tests")}
+          disabled={testActive}
+        >
+          <ArrowLeft size={20} aria-hidden="true" />
+        </IconButton>
+        <div className={styles.headerTitle}>
+          <h1 className={styles.title}>{definition.title}</h1>
+          {queue.length > 1 ? (
+            <span className={styles.queuePosition}>
+              {queueIndex + 1} of {queue.length}
+            </span>
+          ) : null}
+        </div>
+        {visibility.interrupted ? (
+          <Badge
+            tone={visibility.invalidated ? "danger" : "warning"}
+            icon={<TriangleAlert size={12} />}
+          >
+            {visibility.invalidated ? "Invalid" : "Interrupted"}
+          </Badge>
+        ) : (
+          <span className={styles.headerSpacer} />
+        )}
       </header>
 
-      {interrupted ? (
-        <Card className={styles.warningCard}>
-          <p className={styles.warningText}>
-            Tab visibility changed during this session. Results will be flagged as
-            interrupted.
-          </p>
-          {invalidated ? (
-            <p className={styles.warningText}>
-              Hidden for over 5 seconds. Re-run this test for best validity.
-            </p>
-          ) : null}
-        </Card>
-      ) : null}
-
-      {stateMachine.state === TestState.INSTRUCTIONS ? (
-        <Card className={styles.infoCard}>
-          <h3 className={styles.sectionTitle}>Instructions</h3>
-          <p className={styles.description}>{instructionCopyFor(testType)}</p>
-          <Button onClick={startCountdown}>Start test</Button>
-        </Card>
-      ) : null}
-
-      {stateMachine.state === TestState.RUNNING ? (
-        testType === "reaction_time" ? (
-          <Card className={styles.infoCard}>
+      <main className={styles.body}>
+        {isRunning ? (
+          testType === "reaction_time" ? (
             <ReactionTimeTest
-              paused={visibilityGuard.paused}
+              paused={visibility.paused}
+              onActiveChange={setTestActive}
               onComplete={onReactionTimeComplete}
             />
-          </Card>
-        ) : testType === "n_back" ? (
-          <Card className={styles.infoCard}>
-            <NBackTest paused={visibilityGuard.paused} onComplete={onNBackComplete} />
-          </Card>
-        ) : testType === "trail_making" ? (
-          <Card className={styles.infoCard}>
+          ) : testType === "n_back" ? (
+            <NBackTest paused={visibility.paused} onActiveChange={setTestActive} onComplete={onNBackComplete} />
+          ) : testType === "trail_making" ? (
             <TrailMakingTest
-              paused={visibilityGuard.paused}
+              paused={visibility.paused}
+              onActiveChange={setTestActive}
               onComplete={onTrailMakingComplete}
             />
-          </Card>
-        ) : testType === "digit_span" ? (
-          <Card className={styles.infoCard}>
+          ) : (
             <DigitSpanTest
-              paused={visibilityGuard.paused}
+              paused={visibility.paused}
+              onActiveChange={setTestActive}
               onComplete={onDigitSpanComplete}
             />
-          </Card>
-        ) : (
-          <Card className={styles.infoCard}>
-            <h3 className={styles.sectionTitle}>Placeholder runner</h3>
-            <p className={styles.description}>
-              {TEST_TITLES[testType]} implementation lands in the following task.
-            </p>
-            <p className={styles.description}>
-              Elapsed: {(timer.elapsedMs() / 1000).toFixed(1)}s
-            </p>
-            <Button onClick={onDemoComplete}>Mark complete</Button>
-          </Card>
-        )
-      ) : null}
+          )
+        ) : null}
 
-      {stateMachine.state === TestState.COMPLETED ? (
-        <Card className={styles.infoCard}>
-          <h3 className={styles.sectionTitle}>Completed</h3>
-          <p className={styles.description}>
-            Session duration: {(timer.elapsedMs() / 1000).toFixed(1)}s
-          </p>
-          <div className={styles.actionsRow}>
-            <Button variant="secondary" onClick={startCountdown}>
-              Re-run
-            </Button>
-            <Button onClick={runNextOrExit}>
-              {nextInQueue ? `Next: ${TEST_TITLES[nextInQueue]}` : "Save & Close"}
-            </Button>
+        {stateMachine.state === TestState.COMPLETED ? (
+          <div className={styles.done}>
+            <EmptyState
+              title="Saved"
+              description={
+                visibility.invalidated
+                  ? "The tab was hidden for a while, so this result is flagged. Consider running it again."
+                  : undefined
+              }
+            />
+            <p className={styles.doneMeta}>
+              <Clock size={14} aria-hidden="true" />
+              {formatDuration(timer.elapsedMs())}
+            </p>
+            <div className={styles.doneActions}>
+              <Button
+                variant="secondary"
+                disabled={isSaving}
+                onClick={() => {
+                  clearVisibilityFlags();
+                  resetTimer();
+                  markTestStart();
+                  startTimer();
+                  transitionToRunning();
+                }}
+              >
+                Run again
+              </Button>
+              <Button disabled={isSaving} onClick={goNext}>
+                {nextInQueue
+                  ? `Next: ${TEST_DEFINITIONS[nextInQueue].title}`
+                  : "Done"}
+              </Button>
+            </div>
           </div>
-        </Card>
-      ) : null}
+        ) : null}
+      </main>
 
-      {canLeave ? (
-        <Button variant="ghost" onClick={() => navigate("/tests")}>
-          Back to tests
-        </Button>
-      ) : null}
-
-      <CountdownOverlay
-        key={countdownToken}
-        open={openCountdown}
-        from={3}
-        label="Starting test"
-        onComplete={onCountdownComplete}
-      />
-    </section>
+    </div>
   );
 }
 
-function parseTestType(value: string | undefined): SupportedTestType | undefined {
+function parseQueue(value: string | null): SupportedTestType[] {
   if (!value) {
-    return undefined;
-  }
-  return SUPPORTED_TEST_TYPES.find((item) => item === value);
-}
-
-function parseQueue(queueValue: string | null): SupportedTestType[] {
-  if (!queueValue) {
     return [];
   }
-
-  return queueValue
+  return value
     .split(",")
-    .map((item) => item.trim())
-    .map((item) => parseTestType(item))
-    .filter((item): item is SupportedTestType => Boolean(item));
-}
-
-function instructionCopyFor(testType: SupportedTestType): string {
-  if (testType === "reaction_time") {
-    return "Respond as quickly as possible to the visual stimulus. Avoid tapping during catch trials.";
-  }
-  if (testType === "n_back") {
-    return "Press MATCH when the current letter matches the one N positions back.";
-  }
-  if (testType === "trail_making") {
-    return "Connect targets in sequence as quickly and accurately as possible.";
-  }
-  return "Memorise each digit sequence, then enter it in the requested order.";
+    .map((item) => parseTestType(item.trim()))
+    .filter((item): item is SupportedTestType => item !== undefined);
 }

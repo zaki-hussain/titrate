@@ -1,139 +1,215 @@
 .page {
   display: flex;
   flex-direction: column;
+  gap: var(--space-3);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: 1fr;
   gap: var(--space-4);
 }
 
-.title {
-  font-size: var(--font-size-xl);
-  font-weight: var(--font-weight-bold);
-  line-height: var(--line-height-tight);
+.cardLink {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-accent-fg);
+  text-decoration: none;
+}
+
+.cardLink:hover {
+  text-decoration: underline;
+}
+
+.emptyLine {
+  padding: var(--space-3) 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+/* ---- Nutrition */
+
+
+.macro {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+}
+
+/* Stacked in a narrow column: label over value, both left-aligned. Pushing
+   them to opposite edges only works across a full-width row. */
+.macroHead {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.macroLabel {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.macroValue {
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
   color: var(--color-text-primary);
+  white-space: nowrap;
 }
 
-.header {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-
-.subtitle {
-  color: var(--color-text-secondary);
+.macroTarget {
+  display: block;
   font-size: var(--font-size-sm);
-  line-height: var(--line-height-normal);
-}
-
-.pkCard {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  width: 100%;
-}
-
-.cardHeader {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-
-.snapshotGrid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: var(--space-3);
-}
-
-.snapshotCard {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
-.snapshotList {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
-.snapshotRow {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-
-.snapshotLabel {
+  font-weight: var(--font-weight-normal);
   color: var(--color-text-secondary);
+}
+
+.macroTarget {
+  color: var(--color-text-secondary);
+  font-weight: var(--font-weight-normal);
+}
+
+.macroUnit {
+  color: var(--color-text-muted);
+  font-weight: var(--font-weight-normal);
+}
+
+/* ---- Latest test */
+
+.testMeta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  margin-top: var(--space-4);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border-subtle);
   font-size: var(--font-size-sm);
-  line-height: var(--line-height-normal);
+  color: var(--color-text-muted);
 }
 
-.snapshotValueBlock {
+/* ---- Quick actions */
+
+.quickSection {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
-  align-items: flex-end;
-  text-align: right;
+  gap: var(--space-3);
 }
 
-.progressValueBlock {
+.quickTitle {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-secondary);
+}
+
+.quickGrid {
   display: flex;
-  flex-direction: column;
   gap: var(--space-2);
-  align-items: flex-end;
-  text-align: right;
-  width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin: 0 calc(var(--space-4) * -1);
+  padding: 0 var(--space-4);
 }
 
-.progressHeader {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  align-items: flex-end;
+.quickGrid::-webkit-scrollbar {
+  display: none;
 }
 
-.progressBar {
-  width: 100%;
-  height: var(--space-2);
-  background: var(--color-bg-tertiary);
+.quickAction {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--size-control-sm);
+  padding: 0 var(--space-3);
+  background-color: var(--color-bg-secondary);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-full);
-  overflow: hidden;
-}
-
-.progressBarFill {
-  height: 100%;
-  background: var(--color-accent);
-  transition: width var(--transition-normal);
-}
-
-.snapshotValue {
-  color: var(--color-text-primary);
-  font-size: var(--font-size-lg);
-  line-height: var(--line-height-tight);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
   font-weight: var(--font-weight-medium);
+  white-space: nowrap;
+  text-decoration: none;
+  transition:
+    color var(--transition-fast),
+    border-color var(--transition-fast);
 }
 
-.snapshotMeta {
+.quickAction:hover {
+  color: var(--color-text-primary);
+  border-color: var(--color-border-strong);
+}
+
+.quickAction:hover {
+  border-color: var(--color-border-strong);
+  background-color: var(--color-bg-tertiary);
+  color: var(--color-text-primary);
+}
+
+.quickAction svg {
   color: var(--color-text-muted);
-  font-size: var(--font-size-xs);
-  line-height: var(--line-height-normal);
+  flex-shrink: 0;
 }
 
-.sectionTitle {
-  color: var(--color-text-primary);
+@media (min-width: 720px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .wideCard {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Two-up vitals: a label and a number do not need a full row each. */
+.vitalsGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2) var(--space-3);
+}
+
+.vital {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: var(--space-2) 0;
+  min-width: 0;
+}
+
+.vitalLabel {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+}
+
+.vitalValue {
   font-size: var(--font-size-lg);
-  line-height: var(--line-height-tight);
-  font-weight: var(--font-weight-medium);
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.sectionSubtitle {
-  color: var(--color-text-secondary);
+.vitalMeta {
   font-size: var(--font-size-sm);
-  line-height: var(--line-height-normal);
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.emptyText {
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-sm);
-  line-height: var(--line-height-normal);
+/* Macros across one row instead of four stacked bars. */
+.macros {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.entryWhen {
+  margin-left: var(--space-2);
+  color: var(--color-text-muted);
 }

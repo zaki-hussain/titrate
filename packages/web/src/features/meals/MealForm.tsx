@@ -1,13 +1,13 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
-import { Button } from "@/components/Button/Button";
-import { Input } from "@/components/Input/Input";
-import { Select } from "@/components/Select/Select";
+import { Button, Input, Select, Textarea } from "@/components/ui";
 import { useMealTemplates } from "@/db/hooks";
 import { createEntry, createMealTemplate } from "@/db/operations";
 import type { MealTemplate } from "@/types/metrics";
 import {
   NUTRITION_FIELD_DEFINITIONS,
+  PRIMARY_NUTRITION_FIELDS,
+  SECONDARY_NUTRITION_FIELDS,
   type NutritionFieldKey,
   buildNutritionValuesFromTemplate,
   type NutritionValues,
@@ -41,7 +41,6 @@ export function MealForm() {
 
   const [name, setName] = useState("");
   const [templateId, setTemplateId] = useState("");
-  const [nutritionOpen, setNutritionOpen] = useState(false);
   const [nutritionValues, setNutritionValues] =
     useState<NutritionValues>(EMPTY_NUTRITION_VALUES);
   const [occurredAt, setOccurredAt] = useState(toDateTimeLocalString(new Date()));
@@ -52,15 +51,18 @@ export function MealForm() {
 
   const selectedTemplate = templates.find((template) => template.id === templateId);
 
-  const handleUseTemplate = () => {
-    if (!selectedTemplate) {
+  const handleTemplateChange = (nextId: string) => {
+    setTemplateId(nextId);
+    const template = templates.find((item) => item.id === nextId);
+    if (!template) {
       return;
     }
 
-    setName(selectedTemplate.name);
-    setNutritionValues(buildNutritionValuesFromTemplate(selectedTemplate));
-    setNutritionOpen(true);
+    setName(template.name);
+    setNutritionValues(buildNutritionValuesFromTemplate(template));
   };
+
+  const [moreNutrition, setMoreNutrition] = useState(false);
 
   const handleSave = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -111,20 +113,13 @@ export function MealForm() {
   return (
     <form className={styles.form} onSubmit={(event) => void handleSave(event)}>
       <Select
-        label="Template (optional)"
+        label="Template"
+        hint="optional"
         value={templateId}
-        onChange={setTemplateId}
+        onChange={handleTemplateChange}
         options={templateOptions}
         placeholder="Select template"
       />
-
-      <Button
-        variant="secondary"
-        onClick={handleUseTemplate}
-        disabled={!selectedTemplate || isSaving}
-      >
-        Use template
-      </Button>
 
       <Input
         label="Meal name"
@@ -136,34 +131,49 @@ export function MealForm() {
         error={errors.name}
       />
 
-      <div className={styles.nutritionSection}>
-        <button
-          type="button"
-          className={styles.nutritionToggle}
-          onClick={() => setNutritionOpen((current) => !current)}
-        >
-          {nutritionOpen ? "Hide nutrition details" : "Show nutrition details"}
-        </button>
-
-        {nutritionOpen ? (
-          <div className={styles.nutritionFields}>
-            {NUTRITION_FIELD_DEFINITIONS.map((field) => (
-              <Input
-                key={field.key}
-                label={`${field.label} (${field.unit})`}
-                type="number"
-                inputMode="decimal"
-                value={nutritionValues[field.key]}
-                onChange={(next) =>
-                  setNutritionValues((current) => ({ ...current, [field.key]: next }))
-                }
-                min={0}
-                step={0.01}
-              />
-            ))}
-          </div>
-        ) : null}
+      <div className={styles.nutritionFields}>
+        {PRIMARY_NUTRITION_FIELDS.map((field) => (
+          <Input
+            key={field.key}
+            label={`${field.label} (${field.unit})`}
+            type="number"
+            inputMode="decimal"
+            value={nutritionValues[field.key]}
+            onChange={(next) =>
+              setNutritionValues((current) => ({ ...current, [field.key]: next }))
+            }
+            min={0}
+            step={0.01}
+          />
+        ))}
       </div>
+
+      {moreNutrition ? (
+        <div className={styles.nutritionFields}>
+          {SECONDARY_NUTRITION_FIELDS.map((field) => (
+            <Input
+              key={field.key}
+              label={`${field.label} (${field.unit})`}
+              type="number"
+              inputMode="decimal"
+              value={nutritionValues[field.key]}
+              onChange={(next) =>
+                setNutritionValues((current) => ({ ...current, [field.key]: next }))
+              }
+              min={0}
+              step={0.01}
+            />
+          ))}
+        </div>
+      ) : (
+        <Button
+          type="button"
+          variant="ghost"
+          onClick={() => setMoreNutrition(true)}
+        >
+          More nutrition
+        </Button>
+      )}
 
       <Input
         label="Time"
@@ -175,20 +185,13 @@ export function MealForm() {
         }}
         error={errors.occurredAt}
       />
-      <p className={styles.helperText}>Defaults to now. You can edit if logging later.</p>
 
-      <div className={styles.notesField}>
-        <label className={styles.notesLabel} htmlFor="meal-notes">
-          Notes (optional)
-        </label>
-        <textarea
-          id="meal-notes"
-          className={styles.notesInput}
-          value={notes}
-          onChange={(event) => setNotes(event.target.value)}
-          rows={3}
-        />
-      </div>
+      <Textarea
+        label="Notes"
+        hint="optional"
+        value={notes}
+        onChange={setNotes}
+      />
 
       <label className={styles.checkboxRow}>
         <input
@@ -201,7 +204,7 @@ export function MealForm() {
       </label>
 
       <Button type="submit" fullWidth disabled={isSaving}>
-        {isSaving ? "Saving..." : "Save Entry"}
+        {isSaving ? "Saving..." : "Save entry"}
       </Button>
     </form>
   );

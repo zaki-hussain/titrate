@@ -36,4 +36,16 @@ export default defineConfig({
       "@": new URL("./src", import.meta.url).pathname,
     },
   },
+  build: {
+    rollupOptions: {
+      output: {
+        // Charting is a third of the bundle and only two screens need it.
+        // Splitting it keeps the rest cacheable across releases.
+        manualChunks: {
+          charts: ["recharts"],
+          vendor: ["react", "react-dom", "react-router-dom", "dexie"],
+        },
+      },
+    },
+  },
 });

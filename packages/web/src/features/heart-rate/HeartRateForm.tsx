@@ -1,7 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
-import { Button } from "@/components/Button/Button";
-import { Input } from "@/components/Input/Input";
+import { Button, Input, Textarea } from "@/components/ui";
 import { useMeasurementSources } from "@/db/hooks";
 import { createEntry } from "@/db/operations";
 import { normalizeSourceInput } from "@/utils/sources";
@@ -62,7 +61,7 @@ export function HeartRateForm() {
   return (
     <form className={styles.form} onSubmit={(event) => void handleSave(event)}>
       <Input
-        label="Heart Rate (bpm)"
+        label="Heart rate (bpm)"
         type="number"
         value={bpm}
         onChange={(value) => {
@@ -84,10 +83,10 @@ export function HeartRateForm() {
         }}
         error={errors.occurredAt}
       />
-      <p className={styles.helperText}>Defaults to now. You can edit if logging later.</p>
 
       <Input
-        label="Source (optional)"
+        label="Source"
+        hint="optional"
         value={source}
         onChange={setSource}
         placeholder="Device or method"
@@ -95,21 +94,15 @@ export function HeartRateForm() {
         autoComplete="off"
       />
 
-      <div className={styles.notesField}>
-        <label className={styles.notesLabel} htmlFor="heart-rate-notes">
-          Notes (optional)
-        </label>
-        <textarea
-          id="heart-rate-notes"
-          className={styles.notesInput}
-          value={notes}
-          onChange={(event) => setNotes(event.target.value)}
-          rows={3}
-        />
-      </div>
+      <Textarea
+        label="Notes"
+        hint="optional"
+        value={notes}
+        onChange={setNotes}
+      />
 
       <Button type="submit" fullWidth disabled={isSaving}>
-        {isSaving ? "Saving..." : "Save Entry"}
+        {isSaving ? "Saving..." : "Save entry"}
       </Button>
     </form>
   );

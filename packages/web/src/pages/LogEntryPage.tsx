@@ -1,122 +1,87 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState, type ReactElement } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
   Activity,
-  Pill,
   HeartPulse,
-  Scale,
+  Pill,
   Ruler,
+  Scale,
   StickyNote,
   UtensilsCrossed,
 } from "lucide-react";
-import { useSearchParams } from "react-router-dom";
-import { Card } from "@/components/Card/Card";
+import { Card, PageHeader } from "@/components/ui";
 import { BloodPressureForm } from "@/features/blood-pressure/BloodPressureForm";
 import { HeartRateForm } from "@/features/heart-rate/HeartRateForm";
 import { HeightForm } from "@/features/height/HeightForm";
-import { MedicationForm } from "@/features/medications/MedicationForm";
 import { MealForm } from "@/features/meals/MealForm";
+import { MedicationForm } from "@/features/medications/MedicationForm";
 import { NoteForm } from "@/features/notes/NoteForm";
 import { WeightForm } from "@/features/weight/WeightForm";
 import styles from "@/pages/LogEntryPage.module.css";
 
-type LogMetricType =
-  | "medication"
-  | "blood-pressure"
-  | "heart-rate"
-  | "weight"
-  | "height"
-  | "meal"
-  | "note";
-
-interface MetricOption {
-  id: LogMetricType;
-  label: string;
-  Icon: typeof Pill;
-}
-
-const METRIC_OPTIONS: MetricOption[] = [
-  { id: "medication", label: "Medication", Icon: Pill },
-  { id: "blood-pressure", label: "Blood Pressure", Icon: HeartPulse },
-  { id: "heart-rate", label: "Heart Rate", Icon: Activity },
+const METRICS = [
+  { id: "medication", label: "Dose", Icon: Pill },
+  { id: "blood-pressure", label: "BP", Icon: HeartPulse },
+  { id: "heart-rate", label: "Pulse", Icon: Activity },
+  { id: "meal", label: "Meal", Icon: UtensilsCrossed },
   { id: "weight", label: "Weight", Icon: Scale },
   { id: "height", label: "Height", Icon: Ruler },
-  { id: "meal", label: "Meal", Icon: UtensilsCrossed },
   { id: "note", label: "Note", Icon: StickyNote },
-];
+] as const;
+
+type MetricId = (typeof METRICS)[number]["id"];
+
+const FORMS: Record<MetricId, () => ReactElement> = {
+  medication: MedicationForm,
+  "blood-pressure": BloodPressureForm,
+  "heart-rate": HeartRateForm,
+  meal: MealForm,
+  weight: WeightForm,
+  height: HeightForm,
+  note: NoteForm,
+};
 
 export function LogEntryPage() {
   const [searchParams] = useSearchParams();
-  const [selectedMetric, setSelectedMetric] = useState<LogMetricType>(() =>
-    parseMetricType(searchParams.get("type")),
+  const [selected, setSelected] = useState<MetricId>(() =>
+    parseMetricId(searchParams.get("type")),
   );
 
   useEffect(() => {
-    setSelectedMetric(parseMetricType(searchParams.get("type")));
+    setSelected(parseMetricId(searchParams.get("type")));
   }, [searchParams]);
 
-  const selectedMetricLabel = useMemo(
-    () => METRIC_OPTIONS.find((option) => option.id === selectedMetric)?.label ?? "",
-    [selectedMetric],
-  );
+  const ActiveForm = FORMS[selected];
+  const activeLabel = METRICS.find((metric) => metric.id === selected)!.label;
 
   return (
-    <section className={styles.page}>
-      <header className={styles.header}>
-        <h2 className={styles.title}>Log Entry</h2>
-        <p className={styles.subtitle}>Select a metric type and save your entry.</p>
-      </header>
+    <div className={styles.page}>
+      <PageHeader title="Log" />
 
-      <div className={styles.metricGrid} role="radiogroup" aria-label="Metric type">
-        {METRIC_OPTIONS.map((option) => {
-          const isActive = option.id === selectedMetric;
-          const Icon = option.Icon;
-          return (
-            <Card
-              key={option.id}
-              className={`${styles.metricCard} ${isActive ? styles.metricCardActive : ""}`}
-              role="button"
-              tabIndex={0}
-              aria-pressed={isActive}
-              onClick={() => setSelectedMetric(option.id)}
-              onKeyDown={(event) => {
-                if (event.key === "Enter" || event.key === " ") {
-                  event.preventDefault();
-                  setSelectedMetric(option.id);
-                }
-              }}
-            >
-              <Icon className={styles.metricIcon} aria-hidden="true" />
-              <span className={styles.metricLabel}>{option.label}</span>
-            </Card>
-          );
-        })}
+      <div className={styles.tabs} role="tablist" aria-label="Entry type">
+        {METRICS.map(({ id, label, Icon }) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={id === selected}
+            className={`${styles.tab} ${id === selected ? styles.tabActive : ""}`}
+            onClick={() => setSelected(id)}
+          >
+            <Icon size={17} aria-hidden="true" />
+            <span>{label}</span>
+          </button>
+        ))}
       </div>
 
-      <section className={styles.formPanel} aria-label={`${selectedMetricLabel} form`}>
-        {selectedMetric === "medication" ? <MedicationForm /> : null}
-        {selectedMetric === "blood-pressure" ? <BloodPressureForm /> : null}
-        {selectedMetric === "heart-rate" ? <HeartRateForm /> : null}
-        {selectedMetric === "weight" ? <WeightForm /> : null}
-        {selectedMetric === "height" ? <HeightForm /> : null}
-        {selectedMetric === "meal" ? <MealForm /> : null}
-        {selectedMetric === "note" ? <NoteForm /> : null}
-      </section>
-    </section>
+      <Card padding="lg" role="tabpanel" aria-label={activeLabel} className={styles.formCard}>
+        <ActiveForm />
+      </Card>
+    </div>
   );
 }
 
-function parseMetricType(value: string | null): LogMetricType {
-  if (
-    value === "blood-pressure" ||
-    value === "heart-rate" ||
-    value === "weight" ||
-    value === "height" ||
-    value === "meal" ||
-    value === "note" ||
-    value === "medication"
-  ) {
-    return value;
-  }
-
-  return "medication";
+function parseMetricId(value: string | null): MetricId {
+  const match = METRICS.find((metric) => metric.id === value);
+  return match?.id ?? "medication";
 }

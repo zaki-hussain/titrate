@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Button } from "@/components/Button/Button";
+import { Button } from "@/components/ui";
 import type { CognitiveTestPart, TrailMakingResult } from "@/types/metrics";
 import styles from "./TrailMakingTest.module.css";
 
@@ -33,7 +33,7 @@ type UiPhase = "instructions" | "running" | "between" | "results";
 
 export type TrailMakingPartResultPayload = Omit<
   TrailMakingResult,
-  "durationMs" | "interrupted"
+  "durationMs" | "interrupted" | "platform" | "minutesSinceDose"
 >;
 
 export interface TrailMakingResultPayload {
@@ -43,11 +43,18 @@ export interface TrailMakingResultPayload {
 
 interface TrailMakingTestProps {
   paused: boolean;
+  /** Reports when the participant is mid-test, so the runner can lock navigation. */
+  onActiveChange?: (active: boolean) => void;
   onComplete: (payload: TrailMakingResultPayload) => void;
 }
 
-export function TrailMakingTest({ paused, onComplete }: TrailMakingTestProps) {
+export function TrailMakingTest({ paused, onActiveChange, onComplete }: TrailMakingTestProps) {
   const [uiPhase, setUiPhase] = useState<UiPhase>("instructions");
+
+  const isActive = uiPhase === "running" || uiPhase === "between";
+  useEffect(() => {
+    onActiveChange?.(isActive);
+  }, [isActive, onActiveChange]);
   const [betweenStep, setBetweenStep] = useState<BetweenStep | null>(null);
   const [currentRound, setCurrentRound] = useState<RoundDefinition | null>(null);
   const [partResults, setPartResults] = useState<TrailMakingPartResultPayload[]>([]);
@@ -307,19 +314,18 @@ export function TrailMakingTest({ paused, onComplete }: TrailMakingTestProps) {
     return (
       <div className={styles.root}>
         <div className={styles.instructions}>
-          <p className={styles.hint}>
-            Complete circles in order as quickly and accurately as possible. Each part
-            starts with a 5-target practice round before the scored test.
-          </p>
           <ul className={styles.rules}>
             <li>Part A: tap numbers in order (1 to 25).</li>
             <li>
               Part B: alternate number and letter (1, A, 2, B, ... 13).
             </li>
-            <li>Timer starts on first correct tap and stops on the final target.</li>
-            <li>Wrong taps increase error count and flash red briefly.</li>
+            <li>Timing starts on your first correct tap.</li>
+            <li>A wrong tap flashes red and counts as an error.</li>
+            <li>Each part begins with a short five-target practice.</li>
           </ul>
           <Button
+            size="lg"
+            fullWidth
             onClick={() =>
               startRound({
                 part: "A",
@@ -342,9 +348,7 @@ export function TrailMakingTest({ paused, onComplete }: TrailMakingTestProps) {
           {betweenStep === "afterPartAPractice" ? (
             <>
               <h3 className={styles.resultsTitle}>Practice complete: Part A</h3>
-              <p className={styles.hint}>
-                The scored Part A test uses 25 numbered circles.
-              </p>
+              <p className={styles.hint}>Next: 25 numbered circles, scored.</p>
               <div className={styles.actionsRow}>
                 <Button
                   onClick={() =>
@@ -365,9 +369,6 @@ export function TrailMakingTest({ paused, onComplete }: TrailMakingTestProps) {
             <>
               <h3 className={styles.resultsTitle}>Part A complete</h3>
               {partAResult ? <PartResultBlock result={partAResult} /> : null}
-              <p className={styles.hint}>
-                Continue with Part B (practice then test), or skip Part B and finish now.
-              </p>
               <div className={styles.actionsRow}>
                 <Button
                   onClick={() =>
@@ -391,7 +392,7 @@ export function TrailMakingTest({ paused, onComplete }: TrailMakingTestProps) {
             <>
               <h3 className={styles.resultsTitle}>Practice complete: Part B</h3>
               <p className={styles.hint}>
-                The scored Part B test uses 25 alternating number/letter targets.
+                Next: 25 alternating targets, scored.
               </p>
               <div className={styles.actionsRow}>
                 <Button
@@ -417,7 +418,7 @@ export function TrailMakingTest({ paused, onComplete }: TrailMakingTestProps) {
     return (
       <div className={styles.root}>
         <div className={styles.resultsBlock}>
-          <h3 className={styles.resultsTitle}>Trail Making Results</h3>
+          <h3 className={styles.resultsTitle}>Results</h3>
           {sortedResults.length === 0 ? (
             <p className={styles.hint}>No scored parts completed yet.</p>
           ) : (
@@ -461,13 +462,12 @@ export function TrailMakingTest({ paused, onComplete }: TrailMakingTestProps) {
 
       <div className={styles.statsRow}>
         <span>
-          {isPractice ? "Practice" : "Test"} · Part {roundPart}
+          {isPractice ? "Practice" : "Test"} — part {roundPart}
         </span>
         <span>
           Target {displayTarget}/{labels.length}
         </span>
         <span>Errors {errorCount}</span>
-        {layout ? <span>Layout crossings {layout.crossingCount}</span> : null}
       </div>
 
       <div
@@ -493,23 +493,13 @@ export function TrailMakingTest({ paused, onComplete }: TrailMakingTestProps) {
 }
 
 function PartResultBlock({ result }: { result: TrailMakingPartResultPayload }) {
-  const labels = buildPartLabels(result.part, result.circleCount);
-
   return (
     <section className={styles.partBlock}>
       <h4 className={styles.partTitle}>Part {result.part}</h4>
       <div className={styles.resultsGrid}>
-        <span>Completion: {(result.completionTimeMs / 1000).toFixed(2)}s</span>
+        <span>Time: {(result.completionTimeMs / 1000).toFixed(1)}s</span>
         <span>Errors: {result.errorCount}</span>
-        <span>Segments: {result.segmentTimesMs.length}</span>
       </div>
-      <ol className={styles.segmentList}>
-        {result.segmentTimesMs.map((value, index) => (
-          <li key={`${result.part}-${index}`} className={styles.segmentItem}>
-            {labels[index]}→{labels[index + 1]}: {value.toFixed(0)} ms
-          </li>
-        ))}
-      </ol>
     </section>
   );
 }

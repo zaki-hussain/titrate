@@ -1,8 +1,5 @@
-import { ArrowLeft } from "lucide-react";
 import { Link } from "react-router-dom";
-import { Card } from "@/components/Card/Card";
-import { Input } from "@/components/Input/Input";
-import { Select } from "@/components/Select/Select";
+import { Card, CardHeader, Input, PageHeader, Select } from "@/components/ui";
 import { useEntries, useGlobalUnits, useProfile, useSetting } from "@/db/hooks";
 import { setProfileField, setSetting } from "@/db/operations";
 import {
@@ -33,15 +30,10 @@ export function ProfilePage() {
 
   return (
     <section className={styles.page}>
-      <Link to="/settings" className={styles.backLink}>
-        <ArrowLeft size={18} aria-hidden="true" />
-        <span>Back to Settings</span>
-      </Link>
-
-      <h2 className={styles.title}>Profile</h2>
+      <PageHeader title="Profile" backTo="/settings" backLabel="Settings" />
 
       <Card className={styles.card}>
-        <h3 className={styles.sectionTitle}>Personal</h3>
+        <CardHeader title="Personal" />
         <div className={styles.formFields}>
           <Input
             label="Date of birth"
@@ -59,8 +51,8 @@ export function ProfilePage() {
       </Card>
 
       <Card className={styles.card}>
-        <h3 className={styles.sectionTitle}>Meal targets</h3>
-        <p className={styles.sectionHelper}>Used for dashboard nutrition progress only.</p>
+        <CardHeader title="Meal targets" />
+        
         <div className={styles.targetsGrid}>
           <Input
             label="Daily calories (kcal)"
@@ -124,7 +116,7 @@ export function ProfilePage() {
       </Card>
 
       <Card className={styles.card}>
-        <h3 className={styles.sectionTitle}>Latest measurements</h3>
+        <CardHeader title="Latest measurements" />
         <dl className={styles.measurementList}>
           <Link className={styles.measurementRowLink} to="/log?type=weight">
             <div className={styles.measurementRow}>

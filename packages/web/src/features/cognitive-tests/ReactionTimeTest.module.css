@@ -2,203 +2,117 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-  min-height: calc(var(--space-16) * 4);
+  min-height: 0;
 }
 
-.setup {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
-.modeRow {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-.modeButton {
-  flex: 1 1 auto;
-  min-width: calc(var(--size-touch-target) * 3);
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background-color: var(--color-bg-tertiary);
-  color: var(--color-text-primary);
-  font-size: var(--font-size-sm);
-  line-height: var(--line-height-normal);
-  transition: border-color var(--transition-normal), background-color var(--transition-normal);
-}
-
-.modeButton:hover {
-  border-color: var(--color-border-focus);
-}
-
-.modeButton:focus-visible {
-  outline: var(--focus-ring-width) solid var(--color-border-focus);
-  outline-offset: var(--focus-ring-offset);
-}
-
-.modeButtonActive {
-  border-color: var(--color-accent);
-  background-color: var(--color-accent-muted);
-}
-
-.hint {
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-sm);
-  line-height: var(--line-height-normal);
-}
-
-.arena {
-  position: relative;
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: calc(var(--space-16) * 3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background-color: var(--color-bg-tertiary);
-  touch-action: manipulation;
-}
-
-.arenaChoice {
-  cursor: pointer;
-}
-
-.arenaHalf {
-  position: absolute;
-  inset-block: 0;
-  width: 50%;
-  border: none;
-  padding: 0;
-  margin: 0;
-  background: transparent;
-  cursor: pointer;
-  touch-action: manipulation;
-}
-
-.arenaHalf:focus-visible {
-  outline: var(--focus-ring-width) solid var(--color-border-focus);
-  outline-offset: calc(var(--focus-ring-offset) * -1);
-}
-
-.arenaHalfLeft {
-  inset-inline-start: 0;
-}
-
-.arenaHalfRight {
-  inset-inline-end: 0;
-}
-
-.halfLabel {
-  position: absolute;
-  inset-block-end: var(--space-4);
-  color: var(--color-text-muted);
-  font-size: var(--font-size-xs);
-  line-height: var(--line-height-tight);
-  pointer-events: none;
-  user-select: none;
-}
-
-.halfLabelLeft {
-  inset-inline-start: var(--space-4);
-}
-
-.halfLabelRight {
-  inset-inline-end: var(--space-4);
-}
-
-.fixation {
-  color: var(--color-text-primary);
-  font-size: var(--font-size-2xl);
-  font-weight: var(--font-weight-bold);
-  line-height: var(--line-height-tight);
-  user-select: none;
-  pointer-events: none;
-}
-
-.stimulusWrap {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  pointer-events: none;
-}
-
-.circle {
-  width: calc(var(--space-4) * 5);
-  height: calc(var(--space-4) * 5);
-  border-radius: var(--radius-full);
-  background-color: var(--color-success);
-  box-shadow: var(--shadow-md);
-}
-
-.arrow {
-  color: var(--color-text-primary);
-  font-size: calc(var(--font-size-2xl) * 2);
-  font-weight: var(--font-weight-bold);
-  line-height: var(--line-height-tight);
-  user-select: none;
-}
-
-.progress {
-  color: var(--color-text-muted);
-  font-size: var(--font-size-xs);
-  line-height: var(--line-height-normal);
-  text-align: center;
-}
-
+.setup,
 .results {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-5);
 }
 
-.resultsTitle {
-  color: var(--color-text-primary);
-  font-size: var(--font-size-lg);
-  font-weight: var(--font-weight-medium);
-  line-height: var(--line-height-tight);
-}
-
-.statGrid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(calc(var(--space-16) * 2), 1fr));
-  gap: var(--space-2) var(--space-4);
-}
-
-.stat {
+.rules {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
-}
-
-.statLabel {
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-xs);
-  line-height: var(--line-height-normal);
-}
-
-.statValue {
-  color: var(--color-text-primary);
-  font-size: var(--font-size-base);
-  font-weight: var(--font-weight-medium);
-  line-height: var(--line-height-tight);
-}
-
-.actions {
-  display: flex;
-  flex-wrap: wrap;
   gap: var(--space-2);
+  padding-left: var(--space-5);
+  list-style: decimal;
+  font-size: var(--font-size-base);
+  line-height: var(--line-height-normal);
+  color: var(--color-text-secondary);
 }
 
-.pausedBanner {
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-md);
-  background-color: var(--color-warning-muted);
-  color: var(--color-warning);
+.rules li {
+  list-style: decimal;
+}
+
+.statusBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   font-size: var(--font-size-sm);
-  line-height: var(--line-height-normal);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-muted);
+}
+
+.timer {
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-secondary);
+}
+
+.paused {
+  padding: var(--space-2) var(--space-3);
+  background-color: var(--color-warning-muted);
+  border-radius: var(--radius-md);
+  font-size: var(--font-size-sm);
+  color: var(--color-warning);
   text-align: center;
+}
+
+/* ---- Arena: the tap surface. Kept visually quiet so the stimulus is the
+   only thing that changes, and large enough to tap without aiming. */
+
+.arena {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 60vh;
+  background-color: var(--color-bg-inset);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  touch-action: manipulation;
+  user-select: none;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.half {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 50%;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.halfLeft {
+  left: 0;
+  border-right: 1px dashed var(--color-border);
+}
+
+.halfRight {
+  right: 0;
+}
+
+.stimulusLayer {
+  position: relative;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.fixation {
+  font-size: var(--font-size-2xl);
+  color: var(--color-text-muted);
+  line-height: 1;
+}
+
+.circle {
+  display: block;
+  width: 7rem;
+  height: 7rem;
+  border-radius: var(--radius-full);
+  background-color: var(--color-success);
+  box-shadow: 0 0 48px color-mix(in srgb, var(--color-success) 45%, transparent);
+}
+
+.arrow {
+  font-size: 7rem;
+  line-height: 1;
+  color: var(--color-accent-fg);
 }

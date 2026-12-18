@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { Button } from "@/components/Button/Button";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Button, SegmentedControl } from "@/components/ui";
 import type { DigitSpanMode, DigitSpanResult } from "@/types/metrics";
 import styles from "./DigitSpanTest.module.css";
 
@@ -37,10 +37,12 @@ type AdvanceAction = "nextTrial" | "nextSpan" | "completeMode";
 
 interface DigitSpanTestProps {
   paused: boolean;
+  /** Reports when the participant is mid-test, so the runner can lock navigation. */
+  onActiveChange?: (active: boolean) => void;
   onComplete: (payload: DigitSpanResultPayload) => void;
 }
 
-type DigitSpanResultPayloadItem = Omit<DigitSpanResult, "durationMs" | "interrupted">;
+type DigitSpanResultPayloadItem = Omit<DigitSpanResult, "durationMs" | "interrupted" | "platform" | "minutesSinceDose">;
 
 export interface DigitSpanResultPayload {
   results: DigitSpanResultPayloadItem[];
@@ -71,9 +73,14 @@ interface PendingAdvance {
   completedModeResult?: DigitSpanResultPayloadItem;
 }
 
-export function DigitSpanTest({ paused, onComplete }: DigitSpanTestProps) {
+export function DigitSpanTest({ paused, onActiveChange, onComplete }: DigitSpanTestProps) {
   const [selection, setSelection] = useState<ModeSelection>("both");
   const [uiPhase, setUiPhase] = useState<UiPhase>("setup");
+
+  const isActive = uiPhase !== "setup" && uiPhase !== "results";
+  useEffect(() => {
+    onActiveChange?.(isActive);
+  }, [isActive, onActiveChange]);
   const [modeQueue, setModeQueue] = useState<DigitSpanMode[]>([]);
   const [activeModeIndex, setActiveModeIndex] = useState(0);
   const [modeState, setModeState] = useState<ModeRuntimeState | null>(null);
@@ -163,26 +170,26 @@ export function DigitSpanTest({ paused, onComplete }: DigitSpanTestProps) {
     setUiPhase("ready");
   };
 
-  const appendDigit = (digit: number) => {
-    if (uiPhase !== "recall" || paused || !currentSequence) {
-      return;
-    }
-    setEnteredDigits((digits) => {
-      if (digits.length >= currentSequence.length) {
-        return digits;
+  const appendDigit = useCallback(
+    (digit: number) => {
+      if (uiPhase !== "recall" || paused || !currentSequence) {
+        return;
       }
-      return [...digits, digit];
-    });
-  };
+      setEnteredDigits((digits) =>
+        digits.length >= currentSequence.length ? digits : [...digits, digit],
+      );
+    },
+    [currentSequence, paused, uiPhase],
+  );
 
-  const removeLastDigit = () => {
+  const removeLastDigit = useCallback(() => {
     if (uiPhase !== "recall" || paused) {
       return;
     }
     setEnteredDigits((digits) => digits.slice(0, Math.max(0, digits.length - 1)));
-  };
+  }, [paused, uiPhase]);
 
-  const submitDigits = () => {
+  const submitDigits = useCallback(() => {
     if (uiPhase !== "recall" || !modeState || !currentSequence) {
       return;
     }
@@ -212,7 +219,41 @@ export function DigitSpanTest({ paused, onComplete }: DigitSpanTestProps) {
     });
     setPendingAdvance(pending);
     setUiPhase("feedback");
-  };
+  }, [currentSequence, enteredDigits, modeState, uiPhase]);
+
+  // Typing is far faster than tapping a keypad, and the recall phase is
+  // untimed, so the input method does not affect the score.
+  useEffect(() => {
+    if (uiPhase !== "recall" || paused) {
+      return undefined;
+    }
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.metaKey || event.ctrlKey || event.altKey) {
+        return;
+      }
+
+      if (event.key === "Backspace") {
+        event.preventDefault();
+        removeLastDigit();
+        return;
+      }
+
+      if (event.key === "Enter") {
+        event.preventDefault();
+        submitDigits();
+        return;
+      }
+
+      if (/^[1-9]$/.test(event.key)) {
+        event.preventDefault();
+        appendDigit(Number.parseInt(event.key, 10));
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [appendDigit, paused, removeLastDigit, submitDigits, uiPhase]);
 
   const continueAfterFeedback = () => {
     if (!pendingAdvance) {
@@ -281,37 +322,28 @@ export function DigitSpanTest({ paused, onComplete }: DigitSpanTestProps) {
       <div className={styles.root}>
         <div className={styles.setup}>
           <p className={styles.hint}>
-            Watch each sequence of digits (1-9), then enter it on the keypad in the requested order.
+            Watch each sequence, then enter it back. Backward mode asks for it in
+            reverse.
           </p>
-          <div className={styles.modeRow} role="group" aria-label="Digit span mode">
-            <button
-              type="button"
-              className={`${styles.modeButton} ${selection === "forward" ? styles.modeButtonActive : ""}`}
-              onClick={() => setSelection("forward")}
-            >
-              Forward
-            </button>
-            <button
-              type="button"
-              className={`${styles.modeButton} ${selection === "backward" ? styles.modeButtonActive : ""}`}
-              onClick={() => setSelection("backward")}
-            >
-              Backward
-            </button>
-            <button
-              type="button"
-              className={`${styles.modeButton} ${selection === "both" ? styles.modeButtonActive : ""}`}
-              onClick={() => setSelection("both")}
-            >
-              Both (sequential)
-            </button>
-          </div>
+          <SegmentedControl
+            label="Mode"
+            value={selection}
+            options={[
+              { value: "forward", label: "Forward" },
+              { value: "backward", label: "Backward" },
+              { value: "both", label: "Both" },
+            ]}
+            onChange={setSelection}
+            fullWidth
+          />
           <ul className={styles.rules}>
-            <li>Each digit displays for 0.8 s, then a 0.2 s blank interval.</li>
-            <li>Two trials are presented at each span length.</li>
-            <li>If both trials at a span are incorrect, the mode ends.</li>
+            <li>Two sequences at each length, getting longer as you succeed.</li>
+            <li>Ends when both sequences at a length are wrong.</li>
+            <li>Use the keypad or type the digits.</li>
           </ul>
-          <Button onClick={startSession}>Begin Digit Span</Button>
+          <Button size="lg" fullWidth onClick={startSession}>
+            Start
+          </Button>
         </div>
       </div>
     );
@@ -340,7 +372,7 @@ export function DigitSpanTest({ paused, onComplete }: DigitSpanTestProps) {
     return (
       <div className={styles.root}>
         <div className={styles.results}>
-          <h3 className={styles.resultsTitle}>Digit Span Results</h3>
+          <h3 className={styles.resultsTitle}>Results</h3>
           {completedModeResults.length > 0 ? (
             <div className={styles.modeResults}>
               {completedModeResults.map((result) => (

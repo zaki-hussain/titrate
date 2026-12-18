@@ -1,8 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
-import { Button } from "@/components/Button/Button";
-import { Input } from "@/components/Input/Input";
-import { Select } from "@/components/Select/Select";
+import { Button, Input, Select, Textarea } from "@/components/ui";
 import { useSetting } from "@/db/hooks";
 import { createEntry } from "@/db/operations";
 import type { HeightSource, HeightUnit } from "@/types/metrics";
@@ -166,23 +164,16 @@ export function HeightForm() {
         }}
         error={errors.occurredAt}
       />
-      <p className={styles.helperText}>Defaults to now. You can edit if logging later.</p>
 
-      <div className={styles.notesField}>
-        <label className={styles.notesLabel} htmlFor="height-notes">
-          Notes (optional)
-        </label>
-        <textarea
-          id="height-notes"
-          className={styles.notesInput}
-          value={notes}
-          onChange={(event) => setNotes(event.target.value)}
-          rows={3}
-        />
-      </div>
+      <Textarea
+        label="Notes"
+        hint="optional"
+        value={notes}
+        onChange={setNotes}
+      />
 
       <Button type="submit" fullWidth disabled={isSaving}>
-        {isSaving ? "Saving..." : "Save Entry"}
+        {isSaving ? "Saving..." : "Save entry"}
       </Button>
     </form>
   );

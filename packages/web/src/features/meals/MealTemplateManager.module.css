@@ -1,18 +1,8 @@
 .page {
+  max-width: var(--size-list-max);
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-}
-
-.backLink {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  align-self: flex-start;
-  color: var(--color-accent);
-  font-size: var(--font-size-sm);
-  line-height: var(--line-height-normal);
-  text-decoration: none;
 }
 
 .backLink:hover {
@@ -24,39 +14,16 @@
   outline-offset: var(--focus-ring-offset);
 }
 
-.title {
-  color: var(--color-text-primary);
-  font-size: var(--font-size-xl);
-  font-weight: var(--font-weight-bold);
-  line-height: var(--line-height-tight);
-}
-
 .card {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
 }
 
-.subtitle {
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-sm);
-  line-height: var(--line-height-normal);
-}
-
 .templateList {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-}
-
-.templateCard {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background-color: var(--color-bg-secondary);
-  padding: var(--space-4);
 }
 
 .templateSummary {
@@ -72,51 +39,10 @@
   line-height: var(--line-height-normal);
 }
 
-.templateCalories {
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-sm);
-  line-height: var(--line-height-normal);
-}
-
 .templateActions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
-}
-
-.editorPanel {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-}
-
-.fieldRow {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.fieldLabel {
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-sm);
-  line-height: var(--line-height-normal);
-}
-
-.textInput {
-  min-height: var(--size-touch-target);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background-color: var(--color-bg-tertiary);
-  color: var(--color-text-primary);
-  padding: 0 var(--space-3);
-  font-size: var(--font-size-base);
-  line-height: var(--line-height-normal);
-}
-
-.textInput:focus-visible {
-  outline: none;
-  border-color: var(--color-border-focus);
-  box-shadow: 0 0 0 var(--space-1) var(--color-accent-muted);
 }
 
 .nutritionGrid {
@@ -128,54 +54,6 @@
   .nutritionGrid {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
-}
-
-.nutritionField {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.nutritionLabel {
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-sm);
-  line-height: var(--line-height-normal);
-}
-
-.inputWithUnit {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.numberInput {
-  flex: 1;
-  min-height: var(--size-touch-target);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background-color: var(--color-bg-tertiary);
-  color: var(--color-text-primary);
-  padding: 0 var(--space-3);
-  font-size: var(--font-size-base);
-  line-height: var(--line-height-normal);
-}
-
-.numberInput:focus-visible {
-  outline: none;
-  border-color: var(--color-border-focus);
-  box-shadow: 0 0 0 var(--space-1) var(--color-accent-muted);
-}
-
-.unit {
-  color: var(--color-text-muted);
-  font-size: var(--font-size-sm);
-  line-height: var(--line-height-normal);
-}
-
-.editorActions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
 }
 
 .emptyText {

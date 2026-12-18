@@ -4,89 +4,66 @@
   gap: var(--space-4);
 }
 
-.title {
-  font-size: var(--font-size-xl);
-  font-weight: var(--font-weight-bold);
-  line-height: var(--line-height-tight);
-  color: var(--color-text-primary);
+.tabs {
+  display: flex;
+  gap: var(--space-2);
+  overflow-x: auto;
+  padding-bottom: var(--space-1);
+  scrollbar-width: none;
+  /* Let the strip run to the screen edges on phones. */
+  margin: 0 calc(var(--space-4) * -1);
+  padding-left: var(--space-4);
+  padding-right: var(--space-4);
 }
 
-.subtitle {
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-sm);
-  line-height: var(--line-height-normal);
+.tabs::-webkit-scrollbar {
+  display: none;
 }
 
-.metricGrid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3);
-}
-
-.metricCard {
-  min-height: calc(var(--space-14) * 2);
+.tab {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  flex: 0 0 auto;
+  min-width: 4.25rem;
+  min-height: 3.5rem;
+  padding: 0 var(--space-2);
+  background-color: var(--color-bg-secondary);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
-  background-color: var(--color-bg-secondary);
-  color: var(--color-text-primary);
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: flex-start;
-  gap: var(--space-2);
-  padding: var(--space-4);
-  cursor: pointer;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
   transition:
+    background-color var(--transition-fast),
     border-color var(--transition-fast),
-    background-color var(--transition-fast);
+    color var(--transition-fast);
 }
 
-.metricCard:hover {
-  border-color: var(--color-accent);
-  background-color: var(--color-bg-elevated);
-}
-
-.metricCard:focus-visible {
-  outline: var(--focus-ring-width) solid var(--color-accent);
-  outline-offset: var(--focus-ring-offset);
-}
-
-.metricCardActive {
-  border-color: var(--color-accent);
-  background-color: var(--color-accent-muted);
-}
-
-.metricIcon {
-  color: var(--color-accent);
-}
-
-.metricLabel {
-  font-size: var(--font-size-base);
-  font-weight: var(--font-weight-medium);
-  line-height: var(--line-height-normal);
-}
-
-.formPanel {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
-.placeholderCard {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.placeholderTitle {
-  font-size: var(--font-size-lg);
-  font-weight: var(--font-weight-medium);
-  line-height: var(--line-height-tight);
+.tab:hover {
   color: var(--color-text-primary);
+  border-color: var(--color-border-strong);
 }
 
-.placeholderText {
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-sm);
-  line-height: var(--line-height-normal);
+.tabActive,
+.tabActive:hover {
+  background-color: var(--color-accent-muted);
+  border-color: var(--color-accent);
+  color: var(--color-accent-fg);
+}
+
+@media (min-width: 900px) {
+  .tabs {
+    margin: 0;
+    padding-left: 0;
+    padding-right: 0;
+  }
+}
+
+.formCard {
+  /* The card should wrap the form, not leave it stranded in a wide panel. */
+  width: 100%;
+  max-width: calc(var(--size-form-max) + var(--space-6) * 2);
 }

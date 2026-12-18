@@ -1,7 +1,4 @@
-import { createElement, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { createEntry } from "@/db/operations";
-import styles from "@/features/cognitive-tests/testUtils.module.css";
-import type { CognitiveTestData } from "@/types/metrics";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 export enum TestState {
   IDLE = "IDLE",
@@ -60,7 +57,6 @@ export function useTestStateMachine(initialState: TestState = TestState.IDLE): T
     setState(TestState.IDLE);
   }, []);
 
-  useNavigationLock(state === TestState.RUNNING);
 
   return useMemo(
     () => ({
@@ -84,7 +80,16 @@ export function useTestStateMachine(initialState: TestState = TestState.IDLE): T
   );
 }
 
-function useNavigationLock(enabled: boolean): void {
+/**
+ * Holds the user on the page while a test is actually in progress: blocks
+ * back, in-app links and closing the tab.
+ *
+ * Pass the test's own phase, not "the runner has mounted". Keyed to the
+ * latter it fired on the instructions screen, so tapping a test by accident
+ * trapped you there with the Leave button greyed out and back pushing you
+ * straight back in.
+ */
+export function useNavigationLock(enabled: boolean): void {
   useEffect(() => {
     if (!enabled) {
       return undefined;
@@ -92,7 +97,15 @@ function useNavigationLock(enabled: boolean): void {
 
     const currentPath = `${window.location.pathname}${window.location.search}${window.location.hash}`;
     const stateMarker = { testRunning: true, path: currentPath };
-    window.history.pushState(stateMarker, "", currentPath);
+
+    // Each spare entry absorbs one Back. They have to be taken off again when
+    // the test ends, or Back lands on this same page once per spare pushed.
+    let spares = 0;
+    const pushSpare = () => {
+      window.history.pushState(stateMarker, "", currentPath);
+      spares += 1;
+    };
+    pushSpare();
 
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
       event.preventDefault();
@@ -128,7 +141,8 @@ function useNavigationLock(enabled: boolean): void {
     };
 
     const onPopState = () => {
-      window.history.pushState(stateMarker, "", currentPath);
+      spares -= 1;
+      pushSpare();
     };
 
     window.addEventListener("beforeunload", onBeforeUnload);
@@ -139,6 +153,14 @@ function useNavigationLock(enabled: boolean): void {
       window.removeEventListener("beforeunload", onBeforeUnload);
       window.removeEventListener("popstate", onPopState);
       document.removeEventListener("click", onDocumentClick, true);
+
+      // Only when the test ended with the user still here. If they navigated
+      // away the spares sit behind them pointing at this page, which is a
+      // reasonable thing for Back to find.
+      const here = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+      if (here === currentPath && spares > 0) {
+        window.history.go(-spares);
+      }
     };
   }, [enabled]);
 }
@@ -284,69 +306,4 @@ export function zScore(p: number): number {
     t -
     (c0 + c1 * t + c2 * t * t) / (1 + d1 * t + d2 * t * t + d3 * t * t * t)
   );
-}
-
-interface CountdownOverlayProps {
-  open: boolean;
-  from?: number;
-  onComplete: () => void;
-  label?: string;
-}
-
-export function CountdownOverlay({
-  open,
-  from = 3,
-  onComplete,
-  label = "Starting in",
-}: CountdownOverlayProps) {
-  const [remaining, setRemaining] = useState(from);
-
-  useEffect(() => {
-    if (!open) {
-      setRemaining(from);
-      return undefined;
-    }
-
-    setRemaining(from);
-    const intervalId = window.setInterval(() => {
-      setRemaining((current) => {
-        if (current <= 1) {
-          window.clearInterval(intervalId);
-          onComplete();
-          return 1;
-        }
-        return current - 1;
-      });
-    }, 1000);
-
-    return () => {
-      window.clearInterval(intervalId);
-    };
-  }, [from, onComplete, open]);
-
-  if (!open) {
-    return null;
-  }
-
-  return createElement(
-    "div",
-    { className: styles.countdownOverlay, role: "status", "aria-live": "polite" },
-    createElement(
-      "div",
-      { className: styles.countdownContent },
-      createElement("p", { className: styles.countdownLabel }, label),
-      createElement("p", { className: styles.countdownValue }, String(remaining)),
-    ),
-  );
-}
-
-export async function saveCognitiveTestResult(
-  result: CognitiveTestData,
-  occurredAt = Date.now(),
-): Promise<void> {
-  await createEntry({
-    type: "cognitive-test",
-    occurredAt,
-    data: { ...result },
-  });
 }

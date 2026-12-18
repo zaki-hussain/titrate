@@ -119,24 +119,6 @@
   line-height: var(--line-height-tight);
 }
 
-.segmentList {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-3);
-  max-height: calc(var(--space-16) * 3);
-  overflow: auto;
-  font-size: var(--font-size-xs);
-  line-height: var(--line-height-normal);
-  color: var(--color-text-secondary);
-}
-
-.segmentItem {
-  white-space: nowrap;
-}
-
 .actionsRow {
   display: flex;
   flex-wrap: wrap;
