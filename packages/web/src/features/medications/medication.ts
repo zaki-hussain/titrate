@@ -226,6 +226,35 @@ export function resolveRegimenDrug(
   return getAllDrugs(customDrugs).find((drug) => drug.id === regimen.drugId);
 }
 
+/**
+ * The drug the most recent logged dose refers to.
+ *
+ * Doses carry their own drug, so a history of them is enough to model a
+ * concentration curve. Before regimens existed this was the only source, and
+ * it still has to work for anyone who logged doses without setting a course.
+ */
+export function resolveDrugFromRecentDoses(
+  entries: Entry[],
+  customDrugs: Drug[],
+): Drug | undefined {
+  const all = getAllDrugs(customDrugs);
+  const latest = [...entries]
+    .filter((entry) => entry.type === "medication")
+    .sort((left, right) => right.occurredAt - left.occurredAt);
+
+  for (const entry of latest) {
+    const medication = readMedication(entry);
+    if (!medication) {
+      continue;
+    }
+    const drug = resolveDrugForMedication(medication, all);
+    if (drug) {
+      return drug;
+    }
+  }
+  return undefined;
+}
+
 /** e.g. "Concerta 36 mg". */
 export function describeRegimen(
   regimen: Regimen,

@@ -23,6 +23,7 @@ import {
 } from "@/features/pharmacokinetics/PkCurveChart";
 import {
   buildSchedulePlan,
+  resolveDrugFromRecentDoses,
   describeSchedule,
   formatDose,
   logDose,
@@ -64,7 +65,12 @@ export function TodayMedicationCard() {
     return () => window.clearTimeout(id);
   }, [justLoggedId]);
 
-  const drug = resolveRegimenDrug(regimen, customDrugs);
+  const regimenDrug = resolveRegimenDrug(regimen, customDrugs);
+  const historyDrug = useMemo(
+    () => (regimenDrug ? undefined : resolveDrugFromRecentDoses(recentEntries, customDrugs)),
+    [customDrugs, recentEntries, regimenDrug],
+  );
+  const drug = regimenDrug ?? historyDrug;
 
   const todayDoses = useMemo(
     () =>
@@ -134,17 +140,23 @@ export function TodayMedicationCard() {
       ? `Nothing active right now. Next dose at ${plan.nextDue.time}.`
       : "Log a dose to see the predicted level.";
 
+  // Without a course set, repeat what was last taken. The button is the whole
+  // point of the card, so it must not be a dead control just because the
+  // doses were logged without one.
+  const oneTapDoseMg =
+    regimen?.doseMg ?? curveDoses[curveDoses.length - 1]?.doseMg;
+
   const handleLogDose = async () => {
-    if (!regimen || !drug) {
+    if (!drug || oneTapDoseMg === undefined) {
       return;
     }
     try {
       setIsLogging(true);
       const entry = await logDose({
         drug,
-        doseMg: regimen.doseMg,
+        doseMg: oneTapDoseMg,
         occurredAt: Date.now(),
-        withFood: regimen.withFood,
+        withFood: regimen?.withFood ?? false,
       });
       setJustLoggedId(entry.id);
     } finally {
@@ -160,7 +172,7 @@ export function TodayMedicationCard() {
     setJustLoggedId(null);
   };
 
-  if (regimens.length === 0) {
+  if (regimens.length === 0 && !drug) {
     return (
       <Card>
         <EmptyState
@@ -175,7 +187,7 @@ export function TodayMedicationCard() {
     );
   }
 
-  if (!regimen) {
+  if (!regimen && !drug) {
     return (
       <Card>
         <EmptyState
@@ -196,7 +208,9 @@ export function TodayMedicationCard() {
         title={
           <span className={styles.titleRow}>
             {drug?.name ?? "Unknown medication"}
-            <span className={styles.dose}>{formatDose(regimen.doseMg)}</span>
+            {regimen ? (
+              <span className={styles.dose}>{formatDose(regimen.doseMg)}</span>
+            ) : null}
           </span>
         }
         meta={scheduleMeta}
@@ -215,7 +229,7 @@ export function TodayMedicationCard() {
         <PkCurveChart
           drug={drug}
           doses={curveDoses}
-          referenceDoseMg={regimen.doseMg}
+          referenceDoseMg={oneTapDoseMg}
           height={chartHeight}
           fallback={<p className={styles.noCurve}>{noCurveMessage}</p>}
         />
@@ -261,7 +275,7 @@ export function TodayMedicationCard() {
               fullWidth
               className={styles.logButton}
               icon={<Pill size={18} />}
-              disabled={isLogging || !drug}
+              disabled={isLogging || !drug || oneTapDoseMg === undefined}
               onClick={() => void handleLogDose()}
             >
               {isLogging ? "Logging…" : "Log dose"}
@@ -273,7 +287,7 @@ export function TodayMedicationCard() {
               {plan && plan.overdue.length > 0 ? (
                 <span className={styles.overdue}>
                   <Clock size={13} aria-hidden="true" />
-                  {plan.overdue[plan.overdue.length - 1]!.time} missed
+                  Due since {plan.overdue[plan.overdue.length - 1]!.time}
                 </span>
               ) : plan?.nextDue ? (
                 <span className={styles.nextDue}>

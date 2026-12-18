@@ -122,13 +122,17 @@
   border-radius: var(--radius-md);
 }
 
+/*
+ * A dose you have not taken yet is not a dose you missed, and a schedule is an
+ * intention rather than a deadline. This says what is true without the amber.
+ */
 .overdue {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1-5);
   font-size: var(--font-size-sm);
   font-variant-numeric: tabular-nums;
-  color: var(--color-warning);
+  color: var(--color-text-secondary);
 }
 
 @media (min-width: 900px) {
